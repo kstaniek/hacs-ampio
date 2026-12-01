@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.10.0
+
+- Add M-DOT-4 physical touch fields as Home Assistant event entities with
+  press, release, long-press, and double-press actions from aioampio 2.5.0.
+  Preserve owning-device metadata, module availability, stable identity,
+  per-action timestamps, and library event sequence numbers. Loading or
+  reloading an entity does not replay its last action.
+- Pin the runtime dependency to aioampio 2.5.0. Install the update and restart
+  Home Assistant before using Reconfigure to fetch touch-panel YAML.
+
 ## 0.9.1
 
 - Apply `light_groups.members_visible` to existing members and YAML visibility

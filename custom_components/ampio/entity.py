@@ -23,10 +23,11 @@ if TYPE_CHECKING:
     from aioampio.models.alarm_control_panel import AlarmControlPanel
     from aioampio.models.light import Light
     from aioampio.models.text import Text
+    from aioampio.models.touch_button import TouchButton
 
     from .bridge import AmpioBridge
 
-    type AmpioResource = Light | AlarmControlPanel | Text
+    type AmpioResource = Light | AlarmControlPanel | Text | TouchButton
 
 
 class AmpioBaseEntity(Entity):
@@ -50,8 +51,8 @@ class AmpioBaseEntity(Entity):
         # Entity class attributes
         self._attr_unique_id = resource.id
         self._attr_name = resource.name
-        domain = (
-            Platform.SENSOR if resource.type.value == "text" else resource.type.value
+        domain = {"text": Platform.SENSOR, "touch_button": Platform.EVENT}.get(
+            resource.type.value, resource.type.value
         )
         # Suggest a complete ID so HA does not prefix the owning module's name.
         area = entity_area(resource.area, self.device.area if self.device else None)

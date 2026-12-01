@@ -7,6 +7,8 @@ Ampio is a custom integration for Home Assistant that enables seamless communica
 - Discover and control Ampio devices
 - Monitor device states and sensor data
 - Integrate Ampio devices into Home Assistant automations and dashboards
+- Use M-DOT-4 touch fields as event entities with press, release, long press,
+  and double press actions
 
 ## Installation
 
@@ -55,9 +57,68 @@ provide a valid configuration URL to recover the existing entry.
 
 ## Entity feedback and controls
 
+### M-DOT-4 touch panels
+
+Integration 0.10.0 uses aioampio 2.5.0 and adds one `event` entity per configured
+physical touch field. Install the integration update and restart Home Assistant
+before using **Reconfigure** to download YAML containing `touch_buttons`.
+The remote YAML is cached in the config entry; a restart alone does not fetch it.
+
+For the physically checked four-button panel at `0x1F3E`:
+
+```yaml
+devices:
+  - can_id: 0x1f3e
+    name: Panel Gabinet
+    model: 8
+    area: Gabinet
+    touch_buttons:
+      - id: button1
+        name: Przycisk 1
+        states: [binout.1]
+        long_press_ms: 800
+        double_press_ms: 400
+      - id: button2
+        name: Przycisk 2
+        states: [binout.2]
+      - id: button3
+        name: Przycisk 3
+        states: [binout.3]
+      - id: button4
+        name: Przycisk 4
+        states: [binout.4]
+```
+
+These names suggest `event.gabinet_przycisk_1` through
+`event.gabinet_przycisk_4`. Stable resource IDs such as `00001f3e_button1`
+preserve registry identity when names change. User-selected entity IDs are
+retained on reload. Entities belong to the M-DOT-4 device and share its
+availability monitoring.
+
+Each event entity exposes `event_types` with `press`, `release`, `long_press`,
+and `double_press`. Its state is the last event's timestamp; `event_type`,
+`event_sequence`, and `pressed` describe that event. Trigger automations on
+new event timestamps and filter by `event_type`; an attribute-only trigger on
+`event_type` can miss repeated actions of the same kind. Ignore startup,
+restore, and unavailable transitions when writing state-based automations.
+
+The library recognizes long presses after 800 ms by default, while the field
+is still held. Two short taps with a release-to-press gap no longer than 400 ms
+produce a double press on the second release. Both taps also emit ordinary
+press/release events, and a long press also ends with release. Timing options
+are per field. Repeated state broadcasts and the first input baseline after a
+connection do not create actions. Loading an entity does not replay the
+resource's last action. The existing Ampio Designer rules remain active.
+
+This is a receive-only event API. It does not expose a software button action
+that simulates a physical touch. Other panel models require separate library
+support and input mapping checks. See the
+[Home Assistant event entity documentation](https://contributors.home-assistant.io/core/entities/event/)
+and [aioampio touch-panel details](https://github.com/kstaniek/aioampio#touch-panels-250).
+
 ### Native masked light groups
 
-With `aioampio==2.4.0`, add `light_groups` alongside a device's existing `lights`
+With aioampio 2.4.0 or newer, add `light_groups` alongside a device's existing `lights`
 in the external Ampio YAML. Each group creates an additional light; its individual
 members remain independently controllable. MLED modules (model 17) support
 dimmable non-RGBW members on outputs 1–16. MREL8S relay modules (model 4) support
@@ -170,7 +231,7 @@ update dashboard/automation targets to use a native group where desired.
 Install the matching library/integration release before adding `light_groups`,
 then use **Reconfigure** to download and validate the YAML. For local development,
 use `scripts/develop --aioampio ../aioampio`. Standard HACS installation uses
-the published aioampio 2.4.0 package. See
+the published aioampio 2.5.0 package. See
 [the configuration and protocol details](docs/masked-light-commands.md).
 
 ### Upgrading to 0.4.0
@@ -286,7 +347,7 @@ The bridge manufacturer is Waveshare; the attached CAN modules remain Ampio.
 Integration entries use the same descriptive connection summary. Existing
 endpoint-only titles are updated on setup; user-defined titles are preserved.
 
-This release uses `aioampio==2.4.0`. The library remains independent of Home
+This release uses `aioampio==2.5.0`. The library remains independent of Home
 Assistant; this integration owns diagnostic entities and availability policy.
 
 With the new API, the CAN Bridge device has global **RX frames**, **TX frames**,

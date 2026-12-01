@@ -37,8 +37,7 @@ PLATFORMS = [
     Platform.COVER,
     Platform.VALVE,
     Platform.CLIMATE,
-    # Platform.BUTTON,
-    # Platform.EVENT,
+    Platform.EVENT,
 ]
 
 type AmpioConfigEntry = ConfigEntry[AmpioBridge]

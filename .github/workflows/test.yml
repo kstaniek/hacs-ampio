@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         ha: ["2026.11.0", "dev"]
-        aioampio: ["1.0.2", "2.0.2", "2.1.0", "2.2.0", "2.3.0", "2.4.0"]
+        aioampio: ["1.0.2", "2.0.2", "2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0"]
     steps:
       - name: Check out integration
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -63,11 +63,17 @@ jobs:
           if expected in ("2.3.0", "2.4.0"):
               from aioampio.models.config import MASKED_LIGHT_OUTPUT_COUNTS, DeviceType
               assert MASKED_LIGHT_OUTPUT_COUNTS[DeviceType.MREL8S] == 8
-          if expected == "2.4.0":
+          if expected in ("2.4.0", "2.5.0"):
               from aioampio.models.light import Light
               from aioampio.controllers.climates import ClimatesController
               assert {"members_enabled", "members_visible"} <= Light.__dataclass_fields__.keys()
               assert callable(getattr(ClimatesController, "supports_control", None))
+          if expected == "2.5.0":
+              from aioampio.models.config import DeviceType, TOUCH_PANEL_INPUT_COUNTS
+              from aioampio.models.touch_button import TouchButtonEvent
+              assert TOUCH_PANEL_INPUT_COUNTS[DeviceType.MDOT4] == 4
+              assert hasattr(AmpioBridge, "touch_buttons")
+              assert {event.value for event in TouchButtonEvent} == {"press", "release", "long_press", "double_press"}
           PYTHON
       - name: Run integration tests
         run: python -m pytest -q
