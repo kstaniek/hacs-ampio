@@ -97,6 +97,20 @@
           }
         }
       }
+    },
+    "event": {
+      "touch_button": {
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "press": "Naciśnięcie",
+              "release": "Zwolnienie",
+              "long_press": "Długie naciśnięcie",
+              "double_press": "Podwójne naciśnięcie"
+            }
+          }
+        }
+      }
     }
   },
   "options": {

@@ -97,6 +97,20 @@
           }
         }
       }
+    },
+    "event": {
+      "touch_button": {
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "press": "Press",
+              "release": "Release",
+              "long_press": "Long press",
+              "double_press": "Double press"
+            }
+          }
+        }
+      }
     }
   },
   "options": {
