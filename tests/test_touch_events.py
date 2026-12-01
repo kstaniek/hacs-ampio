@@ -8,7 +8,7 @@ import pytest
 from aioampio import AmpioBridge
 from aioampio.controllers.events import EventType
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
-from homeassistant.core import Event, HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
@@ -105,6 +105,8 @@ async def test_gestures_change_ha_event_state(
     target = event_id(hass)
     changes: list[dict[str, Any]] = []
 
+    # Keep observations in bus order instead of scheduling worker threads.
+    @callback
     def changed(event: Event) -> None:
         state = event.data.get("new_state")
         if (

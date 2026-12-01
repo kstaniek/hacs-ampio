@@ -7,7 +7,7 @@ Ampio is a custom integration for Home Assistant that enables seamless communica
 - Discover and control Ampio devices
 - Monitor device states and sensor data
 - Integrate Ampio devices into Home Assistant automations and dashboards
-- Use M-DOT-4 touch fields as event entities with press, release, long press,
+- Use M-DOT-2/4/6/9/15 touch fields as event entities with press, release, long press,
   and double press actions
 
 ## Installation
@@ -115,6 +115,55 @@ that simulates a physical touch. Other panel models require separate library
 support and input mapping checks. See the
 [Home Assistant event entity documentation](https://contributors.home-assistant.io/core/entities/event/)
 and [aioampio touch-panel details](https://github.com/kstaniek/aioampio#touch-panels-250).
+
+### M-DOT-2, M-DOT-6 and M-DOT-9 (0.12.0)
+
+The aioampio 2.7.0 dependency also accepts these panel types:
+
+| Panel | YAML model | Physical fields |
+| --- | --- | --- |
+| M-DOT-2 | 33 | 1-2 |
+| M-DOT-6 | 32 | 1-6 |
+| M-DOT-9 | 11 | 1-9 |
+
+Each supports configured touch event entities (press/release, long press and
+double press), per-field RGB symbol/status lights, and one module-wide buzzer
+siren. Device registry models are `MDOT2`, `MDOT6` and `MDOT9` respectively.
+Use the [complete panel examples](examples/touch_panels.yaml), replacing their
+sample CAN IDs with the physical module addresses. Field limits are validated
+before connecting to the gateway. Existing M-DOT-4 and M-DOT-15 configurations
+retain their IDs and behavior; LCD content is outside this extension.
+
+Model IDs follow [Ampio's catalog](https://github.com/ampio-com/node-red-contrib-ampio/blob/master/ampioin/db/devtypes.json),
+and field counts follow the [M-DOT-2](https://help.ampio.com/en/modules/m-dot-2/),
+[M-DOT-6](https://help.ampio.com/en/modules/m-dot-6/) and
+[M-DOT-9](https://help.ampio.com/en/modules/m-dot-9/) manuals.
+Import, entity identity, input/status feedback and light/siren services are
+tested with real HA/library resources and mocked physical I/O. Physical
+acceptance on these three models remains pending. Install 0.12.0, fully
+restart HA, then use **Ampio -> Reconfigure** to fetch updated YAML.
+
+### M-DOT-15 / M-DOT-15LCD (0.12.0)
+
+hacs-ampio 0.12.0 requires aioampio 2.7.0 and accepts `model: 27`.
+Configure touch inputs `binout.1` through `binout.15`, `panel_lights` with
+`field: 1` through `field: 15`, and one `panel_buzzers` entry. The existing
+event, light and siren platforms attach them to one `MDOT15` device.
+Press/release, long press and double press use the same event types as M-DOT-4.
+See the complete [Salon field-10 example](examples/mdot15.yaml).
+
+Install the integration release and fully restart Home Assistant to load the
+new library. Then use **Ampio -> Reconfigure** to download the updated YAML.
+Versions using aioampio 2.6.0 or earlier reject model 27 and cannot import a
+configuration containing it.
+
+The model ID and fifteen fields follow Ampio's
+[device catalog](https://github.com/ampio-com/node-red-contrib-ampio/blob/master/ampioin/db/devtypes.json)
+and [M-DOT-15 manual](https://help.ampio.com/en/modules/m-dot-15/).
+Automated tests cover importing the YAML, high-field events, device identity,
+LED services and buzzer services using synthetic frames and mocked physical
+I/O. M-DOT-15 hardware behavior has not been physically validated. LCD display
+content is outside this extension.
 
 ### Per-field RGB panel lights (0.11.0)
 
