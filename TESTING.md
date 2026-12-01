@@ -18,7 +18,7 @@ scripts/setup --stable --venv .venv-tests --config .dev-config-tests
 
 Repeat with `aioampio==2.0.2` for fallback notification coverage and
 `aioampio==1.0.2` for legacy compatibility. This does not change the
-integration manifest, which is pinned to `aioampio==2.4.0`.
+integration manifest, which is pinned to `aioampio==2.7.0`.
 For example, install a test version with
 `uv pip install --python .venv-tests/bin/python aioampio==2.0.2`, then run pytest
 directly. Starting through `scripts/develop` restores the manifest pin.

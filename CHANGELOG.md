@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.12.0
+
+- Add M-DOT-2 (model 33), M-DOT-6 (model 32) and M-DOT-9 (model 11) through
+  aioampio 2.7.0. Cover YAML import, device identity, terminal input/status
+  feedback and RGB/siren services for each model with physical I/O mocked.
+  Document field limits and examples; physical acceptance remains pending.
+- Require aioampio 2.7.0 to import M-DOT-15 / M-DOT-15LCD (model 27).
+  Expose up to fifteen touch event entities, symbol/status RGB lights and
+  one module-wide buzzer through the existing platforms.
+- Test downloaded configuration import, device identity, field-10/15 events,
+  high-field light commands and siren services with physical I/O mocked.
+  M-DOT-15 hardware acceptance remains pending.
+- Add aioampio 2.6.0 and 2.7.0 to the HA compatibility matrix while retaining
+  all older versions.
+
 ## 0.11.0
 
 - Add independent M-DOT-4 RGB symbol and status light entities with per-field
