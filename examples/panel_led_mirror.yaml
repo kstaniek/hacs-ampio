@@ -1,0 +1,30 @@
+# Home Assistant automation. Replace BOTH source IDs and the target ID.
+# This belongs in HA's automations, not in the Ampio device YAML.
+# Global panel backlight and status brightness should be 100%.
+alias: Mirror lamp state to panel status LED
+triggers:
+  - trigger: state
+    entity_id: light.example_lamp
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id: light.example_panel_status_2
+    from: "unavailable"
+actions:
+  - choose:
+      - conditions:
+          - condition: state
+            entity_id: light.example_lamp
+            state: "on"
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: light.example_panel_status_2
+            data:
+              rgb_color: [0, 255, 0]
+              brightness: "{{ state_attr('light.example_lamp', 'brightness') | int(255) }}"
+    default:
+      - action: light.turn_off
+        target:
+          entity_id: light.example_panel_status_2
+mode: restart

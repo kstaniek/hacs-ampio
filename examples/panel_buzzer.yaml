@@ -1,0 +1,28 @@
+# Home Assistant scripts.yaml example. Replace the entity ID with your buzzer.
+# No duration means a native finite 200 ms notification, using tone 6.
+panel_short_notification:
+  alias: Panel short notification
+  mode: single
+  sequence:
+    - action: siren.turn_on
+      target:
+        entity_id: siren.study_buzzer
+
+panel_long_notification:
+  alias: Panel longer notification
+  mode: single
+  sequence:
+    - action: siren.turn_on
+      target:
+        entity_id: siren.study_buzzer
+      data:
+        tone: 20
+        duration: 10
+
+panel_stop_notification:
+  alias: Stop panel notification
+  mode: single
+  sequence:
+    - action: siren.turn_off
+      target:
+        entity_id: siren.study_buzzer

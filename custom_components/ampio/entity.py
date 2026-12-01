@@ -22,12 +22,16 @@ if TYPE_CHECKING:
     from aioampio.controllers.base import AmpioResourceController
     from aioampio.models.alarm_control_panel import AlarmControlPanel
     from aioampio.models.light import Light
+    from aioampio.models.panel_buzzer import PanelBuzzer
+    from aioampio.models.panel_light import PanelLight
     from aioampio.models.text import Text
     from aioampio.models.touch_button import TouchButton
 
     from .bridge import AmpioBridge
 
-    type AmpioResource = Light | AlarmControlPanel | Text | TouchButton
+    type AmpioResource = (
+        Light | AlarmControlPanel | Text | TouchButton | PanelLight | PanelBuzzer
+    )
 
 
 class AmpioBaseEntity(Entity):
@@ -51,9 +55,12 @@ class AmpioBaseEntity(Entity):
         # Entity class attributes
         self._attr_unique_id = resource.id
         self._attr_name = resource.name
-        domain = {"text": Platform.SENSOR, "touch_button": Platform.EVENT}.get(
-            resource.type.value, resource.type.value
-        )
+        domain = {
+            "text": Platform.SENSOR,
+            "touch_button": Platform.EVENT,
+            "panel_light": Platform.LIGHT,
+            "panel_buzzer": Platform.SIREN,
+        }.get(resource.type.value, resource.type.value)
         # Suggest a complete ID so HA does not prefix the owning module's name.
         area = entity_area(resource.area, self.device.area if self.device else None)
         self.entity_id = (
