@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from time import monotonic
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from aioampio.controllers.events import EventType
 from homeassistant.components.light import (
@@ -24,7 +24,9 @@ from .entity import AmpioBaseEntity
 
 if TYPE_CHECKING:
     from aioampio.controllers.lights import LightsController
+    from aioampio.controllers.panel_lights import PanelLightsController
     from aioampio.models.light import Light
+    from aioampio.models.panel_light import PanelLight
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .bridge import AmpioBridge, AmpioConfigEntry
@@ -61,6 +63,25 @@ async def async_setup_entry(
     config_entry.async_on_unload(
         controller.subscribe(async_add_light, event_filter=EventType.RESOURCE_ADDED)
     )
+
+    # Older released libraries still support ordinary lights. New panel-light
+    # YAML requires the matching aioampio implementation during validation.
+    panel_controller = getattr(api, "panel_lights", None)
+    if panel_controller is not None:
+        async_add_entities(
+            AmpioPanelLight(bridge, panel_controller, light)
+            for light in panel_controller
+        )
+
+        @callback
+        def async_add_panel_light(event_type: EventType, resource: PanelLight) -> None:
+            async_add_entities([AmpioPanelLight(bridge, panel_controller, resource)])
+
+        config_entry.async_on_unload(
+            panel_controller.subscribe(
+                async_add_panel_light, event_filter=EventType.RESOURCE_ADDED
+            )
+        )
 
 
 @callback
@@ -341,3 +362,58 @@ class AmpioMaskedLightGroup(AmpioLight):
             await self.async_command(
                 self.controller.set_state(id=self.resource.id, on=False)
             )
+
+
+class AmpioPanelLight(AmpioBaseEntity, LightEntity):
+    """One panel symbol or status indicator with explicitly assumed RGB state."""
+
+    _attr_supported_color_modes: ClassVar[set[ColorMode]] = {ColorMode.RGB}
+    _attr_color_mode = ColorMode.RGB
+    _attr_assumed_state = True
+    entity_description = LightEntityDescription(
+        key="ampio_panel_light", has_entity_name=False
+    )
+
+    def __init__(
+        self,
+        bridge: AmpioBridge,
+        controller: PanelLightsController,
+        resource: PanelLight,
+    ) -> None:
+        """Use library intent state without the ordinary light's RGBW feedback path."""
+        super().__init__(bridge, controller, resource)
+        self.controller = controller
+        self.resource = resource
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return received status power or the last completed command intent."""
+        return self.resource.is_on
+
+    @property
+    def brightness(self) -> int | None:
+        """Return the requested per-field level, independent of global panel gains."""
+        return self.resource.brightness
+
+    @property
+    def rgb_color(self) -> tuple[int, int, int] | None:
+        """Return requested RGB; the panel does not report its actual color."""
+        return self.resource.rgb_color
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Send per-field RGB and brightness using the standalone library API."""
+        color = kwargs.get("rgb_color")
+        await self.async_command(
+            self.controller.set_state(
+                id=self.resource.id,
+                on=True,
+                brightness=kwargs.get("brightness"),
+                rgb_color=tuple(color) if color is not None else None,
+            )
+        )
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Switch off only this surface, retaining the requested color and level."""
+        await self.async_command(
+            self.controller.set_state(id=self.resource.id, on=False)
+        )

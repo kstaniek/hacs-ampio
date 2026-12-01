@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.11.0
+
+- Add independent M-DOT-4 RGB symbol and status light entities with per-field
+  relative brightness. Preserve physical touch events and ordinary lights;
+  use real binary status feedback where available and assumed RGB state.
+- Add one buzzer `siren` entity per configured panel with tones 1-32, duration,
+  and explicit stop. Express duration in real seconds, default to 200 ms, and
+  renew finite native tones for longer playback. Cancel old playback on new
+  commands or disconnect without replay on reconnect. No runtime volume
+  capability is advertised.
+- Pin the runtime dependency to aioampio 2.6.0. Preserve legacy-library test
+  coverage and validate the new package on minimum supported and development HA.
+- Include complete panel configuration and examples for mirroring another
+  lamp's state and triggering buzzer notifications. Install the update and
+  restart Home Assistant fully before Reconfigure downloads the new YAML.
+
 ## 0.10.0
 
 - Add M-DOT-4 physical touch fields as Home Assistant event entities with

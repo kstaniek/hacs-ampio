@@ -116,6 +116,116 @@ support and input mapping checks. See the
 [Home Assistant event entity documentation](https://contributors.home-assistant.io/core/entities/event/)
 and [aioampio touch-panel details](https://github.com/kstaniek/aioampio#touch-panels-250).
 
+### Per-field RGB panel lights (0.11.0)
+
+The aioampio 2.6.0 dependency adds `panel_lights` for M-DOT-4 (model 8).
+Each of its four fields can expose two independent `light` entities: the
+engraved symbol (`backlight`) and the separate status LED (`status`). The
+physical `touch_buttons` remain separate event entities.
+
+```yaml
+devices:
+  - can_id: 0x1f3e
+    model: 8
+    name: Study panel
+    panel_lights:
+      - id: symbol2
+        name: Study symbol 2
+        field: 2
+        surface: backlight
+      - id: status2
+        name: Study status 2
+        field: 2
+        surface: status
+```
+
+Repeat each surface for fields 1 through 4 to create eight lights. The complete
+device example is in aioampio's `examples/touch_panel.yaml`. IDs must be unique
+and each surface/field pair can occur once. Only model 8 is currently qualified.
+
+Each entity supports RGB, brightness, and on/off. Per-field brightness scales
+the RGB channels, leaving every other field unchanged. Keep both global panel
+brightness gains at 100% in module logic for the full range. An external global
+brightness change affects all LEDs; a single-entity command does not overwrite
+it. Avoid native rules competing for the same LED's color or on/off state.
+
+Entities use assumed state: RGB and relative brightness are the last completed
+command, not color readback from the panel. Received status output bits still
+update real status on/off. Touch inputs cannot update LED power. Startup and
+reconnect transmit no light commands. A failed partial transfer marks power
+unknown, while off/on retains the last requested nonzero color and brightness.
+
+To represent another lamp, use an ordinary HA automation. The complete example
+in [`examples/panel_led_mirror.yaml`](examples/panel_led_mirror.yaml) follows a
+lamp's on/off and brightness and displays green on one selected status LED.
+It also runs at HA startup and when the indicator becomes available again.
+Replace its example source and target IDs, keeping them distinct. A symbol
+light can be used as the target instead. To copy color as well, replace its
+fixed `rgb_color` with the source lamp's RGB attribute and a fallback color.
+
+Use hacs-ampio 0.11.0 with its pinned aioampio 2.6.0 dependency. Restart
+Home Assistant fully after installing the update, then use Reconfigure to
+download YAML containing the new panel resources. An entry reload retains
+imported Python modules and cannot replace a full restart after a code update.
+
+### Panel buzzer (0.11.0)
+
+Add one module-wide buzzer to an M-DOT-4 device (model 8). Its ID must be
+distinct from every light, input, and other resource on that module:
+
+```yaml
+devices:
+  - can_id: 0x1f3e
+    model: 8
+    name: Study panel
+    panel_buzzers:
+      - id: buzzer
+        name: Study buzzer
+```
+
+This creates `siren.study_buzzer`, attached to the existing panel device. Other
+configured touch inputs and LEDs remain independent. HA's standard actions
+control the sound:
+
+```yaml
+action: siren.turn_on
+target:
+  entity_id: siren.study_buzzer
+data:
+  tone: 6
+  duration: 1
+```
+
+`tone` selects pitch 1..32. `duration` uses **whole real seconds**, 1..655.
+Omitting duration plays a short **200 ms** notification; omitting tone uses 6.
+The hardware duration byte counts 10 ms ticks and caps one native command at
+2.55 s. Longer playback renews a finite command every 2.5 s, then sends OFF.
+Use `siren.turn_off` to stop early. A new play command cancels the previous
+renewal. Disconnect/unload cancels renewal without replay on reconnect; the
+last native tone expires within 2.55 s. Long playback needs the host connection
+and its timing is approximate under load. No runtime volume capability is
+advertised, and no stored touch-press sound settings are changed.
+
+The siren has **assumed state**: unknown initially or after disconnect/failure,
+on after a successful submission, and off at the estimated native end or after
+the long-playback OFF submission. No buzzer confirmation/readback has been
+identified. Startup and reconnect send no sound commands. Native panel
+conditions can override playback. Do not rely on this state as proof that an
+alarm was heard.
+
+[`examples/panel_buzzer.yaml`](examples/panel_buzzer.yaml) contains short and
+longer notification scripts and an explicit stop. See
+[aioampio's buzzer API](https://github.com/kstaniek/aioampio#panel-buzzer-260)
+for fractional seconds and the independently captured Designer frames.
+
+The user confirmed tone-6 playback, approximately one real second for byte
+100, and continuous 10-second sound using finite refreshes. Designer displayed
+25.5 s for byte 255: that display scale is ten times the observed real hardware
+time. Native sequence probes were silent and are excluded from this API.
+Audible observations are not instrumented timing measurements. This feature
+uses aioampio 2.6.0 and hacs-ampio 0.11.0. Restart HA fully after installing
+the update, then reconfigure to download the updated YAML.
+
 ### Native masked light groups
 
 With aioampio 2.4.0 or newer, add `light_groups` alongside a device's existing `lights`
@@ -231,7 +341,7 @@ update dashboard/automation targets to use a native group where desired.
 Install the matching library/integration release before adding `light_groups`,
 then use **Reconfigure** to download and validate the YAML. For local development,
 use `scripts/develop --aioampio ../aioampio`. Standard HACS installation uses
-the published aioampio 2.5.0 package. See
+the published aioampio 2.6.0 package. See
 [the configuration and protocol details](docs/masked-light-commands.md).
 
 ### Upgrading to 0.4.0
@@ -347,7 +457,7 @@ The bridge manufacturer is Waveshare; the attached CAN modules remain Ampio.
 Integration entries use the same descriptive connection summary. Existing
 endpoint-only titles are updated on setup; user-defined titles are preserved.
 
-This release uses `aioampio==2.5.0`. The library remains independent of Home
+This release uses `aioampio==2.6.0`. The library remains independent of Home
 Assistant; this integration owns diagnostic entities and availability policy.
 
 With the new API, the CAN Bridge device has global **RX frames**, **TX frames**,
