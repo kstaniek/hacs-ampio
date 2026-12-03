@@ -2,6 +2,9 @@
 
 Ampio is a custom integration for Home Assistant that enables seamless communication with Ampio smart home devices. This integration allows you to monitor and control your Ampio system directly from Home Assistant, providing enhanced automation and convenience.
 
+Connect directly to **Ampio Server over MQTT**, or use a **Waveshare TCP CAN
+gateway**. Waveshare hardware is optional and is only needed for the TCP option.
+
 ## Features
 
 - Discover and control Ampio devices
@@ -45,9 +48,10 @@ After installation, configure the integration via the Home Assistant UI:
 | Ampio (MQTT) | Broker host, port, optional username/password, TLS, receive and send topics | Port `1883`, receive `hw/in`, send `hw/out` |
 
 Integration 0.13.0 requires aioampio 2.8.0, which provides the MQTT transport.
-MQTT connects directly to the Ampio broker; it does not require Home Assistant's
-MQTT integration. The broker account must have permission to subscribe to the
-native hardware receive topic and publish to the hardware send topic. Standard
+MQTT connects directly to the broker on **Ampio Server**. This option requires
+no Waveshare gateway or Home Assistant MQTT integration. The broker account
+must have permission to subscribe to the native hardware receive topic and
+publish to the hardware send topic. Standard
 accounts restricted to Ampio's object API may not have those permissions.
 This transport uses the native hardware bridge, rather than the decoded
 `ampio/from/.../state/...` topics. Both topics must be explicit, without `+` or
@@ -85,8 +89,9 @@ check that the selected transport can connect. These checks send no device comma
 If validation or connection fails, the form reports the problem and keeps the
 existing configuration and connection unchanged. Correct the input and retry.
 
-The optional **Gateway MAC address** field accepts the Ethernet MAC shown on the
-gateway's label or configuration page. Home Assistant can use a known MAC from
+For Waveshare TCP connections, the optional **Gateway MAC address** field accepts
+the Ethernet MAC shown on the gateway's label or configuration page.
+Home Assistant can use a known MAC from
 DHCP discovery to update the gateway address automatically. The integration also
 accepts a MAC advertised by the gateway's CAN-server mDNS service. It does not
 perform ARP lookups. If no MAC is available, leave this field blank and use
@@ -542,15 +547,17 @@ its validation limits are documented in [Heating CAN control](docs/heating-can-c
 
 The CAN Bridge's **Device information** model line includes the active interface,
 channel and network endpoint, for example:
-`CAN Bridge (waveshare / can0, 172.31.11.67:20001)`.
+`CAN Bridge (waveshare / can0, 172.31.11.67:20001)` or
+`CAN Bridge (mqtt / hw/in, ampio.local:1883)`.
 The summary uses the same settings passed to `aioampio` and creates no additional
-entity. Interface and channel selection is not configurable yet; the integration
-currently uses `waveshare` and `can0`.
-The bridge manufacturer is Waveshare; the attached CAN modules remain Ampio.
+entity. Select Waveshare TCP or Ampio MQTT during setup or **Reconfigure**.
+Waveshare uses channel `can0`; MQTT uses the configured receive topic.
+Only Waveshare connections identify the gateway manufacturer as Waveshare;
+the attached CAN modules remain Ampio with either transport.
 Integration entries use the same descriptive connection summary. Existing
 endpoint-only titles are updated on setup; user-defined titles are preserved.
 
-This release uses `aioampio==2.6.0`. The library remains independent of Home
+This release uses `aioampio==2.8.0`. The library remains independent of Home
 Assistant; this integration owns diagnostic entities and availability policy.
 
 With the new API, the CAN Bridge device has global **RX frames**, **TX frames**,
@@ -567,8 +574,8 @@ The counter remains readable while the gateway is disconnected and is enabled
 by default. The module availability watchdog does not increment it or request
 a reconnect.
 
-The reconnect sensor updates only when its count changes. With the pinned
-aioampio 2.1.0 notification API, HA receives each change immediately, independently
+The reconnect sensor updates only when its count changes. With aioampio's
+reconnect notification API, HA receives each change immediately, independently
 of traffic updates. Compatibility with aioampio 2.0.2 uses the existing one-second
 availability check; unchanged values are not published. No additional polling
 timer is created.
@@ -630,7 +637,13 @@ By providing a contribution, you agree the contribution is licensed under Apache
 
 ## Requirements
 
-- **Ampio configuration must be provided via an external URL.**  
-    Example configuration files are available at [kstaniek/ampio-config](https://github.com/kstaniek/ampio-config).
-
-- **Waveshare 2-CH-CAN-TO-ETH gateway is required** for communication between Home Assistant and Ampio devices.
+- An Ampio installation and Home Assistant 2026.11.0 or newer.
+- **One connection method:** MQTT directly to **Ampio Server**, or TCP through a
+  **Waveshare 2-CH-CAN-TO-ETH gateway**. A Waveshare gateway is only required
+  when choosing the Waveshare TCP transport.
+- For MQTT, network access to the Ampio Server broker and an account with
+  permission to subscribe to the receive topic and publish to the send topic
+  (defaults: `hw/in` and `hw/out`). See [Transport settings](#transport-settings).
+- **Ampio configuration provided via an external HTTP(S) URL.** Example
+  configuration files are available at
+  [kstaniek/ampio-config](https://github.com/kstaniek/ampio-config).
