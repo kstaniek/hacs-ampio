@@ -19,14 +19,13 @@ from homeassistant.helpers import floor_registry as fr
 from .const import (
     CONF_CONFIG,
     CONF_CONFIG_URL,
-    DEFAULT_CAN_CHANNEL,
-    DEFAULT_CAN_INTERFACE,
     DOMAIN,
 )
 from .device import async_setup_devices
 from .migration import async_migrate_entity_names, async_migrate_text_entities
 from .traffic import ModuleTrafficMonitor
-from .utils import describe_can_connection, entity_area, entity_object_id
+from .transport import connection_description, connection_kwargs
+from .utils import entity_area, entity_object_id
 
 PLATFORMS = [
     Platform.LIGHT,
@@ -55,10 +54,11 @@ class AmpioBridge:
         self.config_entry = config_entry
         self.logger = logging.getLogger(__name__)
 
-        api_kwargs: dict[str, Any] = {CONF_HOST: self.host, CONF_PORT: self.port}
+        api_kwargs = connection_kwargs(dict(config_entry.data))
         # aioampio 0.2.3 predates the python-can interface/channel parameters.
-        if "interface" in signature(AmpioCanBridge).parameters:
-            api_kwargs.update(interface=self.interface, channel=self.channel)
+        if "interface" not in signature(AmpioCanBridge).parameters:
+            api_kwargs.pop("interface")
+            api_kwargs.pop("channel")
         self.api = AmpioCanBridge(self.ampio_config, **api_kwargs)
         self.traffic: ModuleTrafficMonitor | None = None
         self._stop_task: asyncio.Task[None] | None = None
@@ -68,12 +68,12 @@ class AmpioBridge:
     @property
     def interface(self) -> str:
         """Return the CAN backend currently used by this integration."""
-        return DEFAULT_CAN_INTERFACE
+        return connection_kwargs(dict(self.config_entry.data))["interface"]
 
     @property
     def channel(self) -> str:
         """Return the CAN channel currently used by this integration."""
-        return DEFAULT_CAN_CHANNEL
+        return connection_kwargs(dict(self.config_entry.data))["channel"]
 
     @property
     def manufacturer(self) -> str | None:
@@ -83,9 +83,7 @@ class AmpioBridge:
     @property
     def connection_description(self) -> str:
         """Describe the gateway transport for the device information model line."""
-        return describe_can_connection(
-            self.host, self.port, interface=self.interface, channel=self.channel
-        )
+        return connection_description(dict(self.config_entry.data))
 
     @property
     def url(self) -> str:

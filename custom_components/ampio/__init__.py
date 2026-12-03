@@ -23,7 +23,9 @@ from .const import (
     DEFAULT_PORT,
     DOMAIN,
     MAX_PORT,
+    TRANSPORT_WAVESHARE,
 )
+from .transport import transport
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -90,6 +92,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AmpioConfigEntry) -> boo
         }
         device_registry.async_update_device(
             gateway.id,
+            manufacturer=bridge.manufacturer,
             new_connections={
                 connection
                 for connection in gateway.connections
@@ -137,6 +140,7 @@ async def async_migrate_entry(  # noqa: PLR0911 - Preserve the entry on each fai
     unique_id = endpoint_id(host, port)
     if any(
         other.entry_id != entry.entry_id
+        and transport(dict(other.data)) == TRANSPORT_WAVESHARE
         and other.data.get(CONF_HOST) is not None
         and endpoint_id(other.data[CONF_HOST], int(other.data[CONF_PORT])) == unique_id
         for other in hass.config_entries.async_entries(DOMAIN)

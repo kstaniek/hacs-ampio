@@ -4,50 +4,86 @@
     "step": {
       "user": {
         "title": "Connect to Ampio",
-        "description": "Enter host, port and a configuration URL (YAML).",
+        "description": "Select a transport, then configure the CAN gateway or MQTT broker and YAML URL. Changing transport displays its settings; submit those settings to validate and save.",
         "data": {
-          "host": "Host",
+          "host": "Gateway or broker host",
           "port": "Port",
           "config_url": "Config URL",
-          "gateway_mac": "Gateway MAC address (optional)"
+          "gateway_mac": "Gateway MAC address (optional)",
+          "transport": "Transport",
+          "username": "MQTT username",
+          "password": "MQTT password",
+          "mqtt_tls": "Use TLS",
+          "receive_topic": "CAN receive topic",
+          "send_topic": "CAN send topic"
         },
         "data_description": {
-          "host": "IP address or hostname of the Ampio CAN Bridge",
-          "port": "Port number (default: 20001)",
+          "host": "IP address or hostname of the CAN gateway or MQTT broker.",
+          "port": "TCP: 20001; MQTT: 1883; MQTT with TLS commonly uses 8883.",
           "config_url": "URL to YAML configuration file (http(s)://...)",
-          "gateway_mac": "MAC from the gateway label or configuration. Allows HA discovery to recognize address changes."
+          "gateway_mac": "MAC from the gateway label or configuration. Allows HA discovery to recognize address changes.",
+          "transport": "Waveshare TCP or the native Ampio MQTT hardware bridge.",
+          "username": "Account with read/write access to the raw MQTT hardware topics.",
+          "password": "Leave untouched to keep the saved password. Submit an empty value to clear it.",
+          "mqtt_tls": "Verify the broker certificate using the system trust store.",
+          "receive_topic": "Default: hw/in. One explicit topic without wildcards.",
+          "send_topic": "Default: hw/out. Must differ from the receive topic."
         }
       },
       "reconfigure": {
         "title": "Reconfigure Ampio",
-        "description": "Update host, port or configuration URL.",
+        "description": "Select a transport, then configure the CAN gateway or MQTT broker and YAML URL. Changing transport displays its settings; submit those settings to validate and save.",
         "data": {
-          "host": "Host",
+          "host": "Gateway or broker host",
           "port": "Port",
           "config_url": "Config URL",
-          "gateway_mac": "Gateway MAC address (optional)"
+          "gateway_mac": "Gateway MAC address (optional)",
+          "transport": "Transport",
+          "username": "MQTT username",
+          "password": "MQTT password",
+          "mqtt_tls": "Use TLS",
+          "receive_topic": "CAN receive topic",
+          "send_topic": "CAN send topic"
         },
         "data_description": {
-          "host": "IP address or hostname of the Ampio CAN Bridge",
-          "port": "Port number (default: 20001)",
+          "host": "IP address or hostname of the CAN gateway or MQTT broker.",
+          "port": "TCP: 20001; MQTT: 1883; MQTT with TLS commonly uses 8883.",
           "config_url": "URL to YAML configuration file (http(s)://...)",
-          "gateway_mac": "MAC from the gateway label or configuration. Allows HA discovery to recognize address changes."
+          "gateway_mac": "MAC from the gateway label or configuration. Allows HA discovery to recognize address changes.",
+          "transport": "Waveshare TCP or the native Ampio MQTT hardware bridge.",
+          "username": "Account with read/write access to the raw MQTT hardware topics.",
+          "password": "Leave untouched to keep the saved password. Submit an empty value to clear it.",
+          "mqtt_tls": "Verify the broker certificate using the system trust store.",
+          "receive_topic": "Default: hw/in. One explicit topic without wildcards.",
+          "send_topic": "Default: hw/out. Must differ from the receive topic."
         }
       },
       "discovery_confirm": {
         "description": "Connect to {name}. Confirm the endpoint and provide its YAML configuration URL.",
         "title": "Discovered Ampio CAN Bridge",
         "data": {
-          "host": "Host",
+          "host": "Gateway or broker host",
           "port": "Port",
           "config_url": "Config URL",
-          "gateway_mac": "Gateway MAC address (optional)"
+          "gateway_mac": "Gateway MAC address (optional)",
+          "transport": "Transport",
+          "username": "MQTT username",
+          "password": "MQTT password",
+          "mqtt_tls": "Use TLS",
+          "receive_topic": "CAN receive topic",
+          "send_topic": "CAN send topic"
         },
         "data_description": {
-          "host": "IP address or hostname of the Ampio CAN Bridge",
-          "port": "Port number (default: 20001)",
+          "host": "IP address or hostname of the CAN gateway or MQTT broker.",
+          "port": "TCP: 20001; MQTT: 1883; MQTT with TLS commonly uses 8883.",
           "config_url": "URL to YAML configuration file (http(s)://...)",
-          "gateway_mac": "MAC from the gateway label or configuration. Allows HA discovery to recognize address changes."
+          "gateway_mac": "MAC from the gateway label or configuration. Allows HA discovery to recognize address changes.",
+          "transport": "Waveshare TCP or the native Ampio MQTT hardware bridge.",
+          "username": "Account with read/write access to the raw MQTT hardware topics.",
+          "password": "Leave untouched to keep the saved password. Submit an empty value to clear it.",
+          "mqtt_tls": "Verify the broker certificate using the system trust store.",
+          "receive_topic": "Default: hw/in. One explicit topic without wildcards.",
+          "send_topic": "Default: hw/out. Must differ from the receive topic."
         }
       }
     },
@@ -60,13 +96,16 @@
     },
     "error": {
       "invalid_url": "URL must be http(s).",
-      "cannot_connect": "Cannot connect to the configuration server or CAN gateway.",
+      "cannot_connect": "Cannot connect to the configuration server, CAN gateway or MQTT broker, or subscribe to the receive topic.",
       "timeout": "Timed out while downloading the file.",
       "invalid_yaml": "The file must contain a YAML configuration mapping.",
       "invalid_host": "Enter an IP address or hostname.",
       "invalid_config": "The file does not contain a valid Ampio configuration.",
       "unknown": "An unexpected error occurred.",
-      "invalid_mac": "Enter a valid MAC address or leave the field empty."
+      "invalid_mac": "Enter a valid MAC address or leave the field empty.",
+      "invalid_topic": "Enter a nonempty MQTT topic without +, # or null characters.",
+      "same_topic": "The send topic must differ from the receive topic.",
+      "username_required": "Enter a username for this MQTT password."
     }
   },
   "entity": {
@@ -170,6 +209,14 @@
     "entity_names_migrated": {
       "title": "Ampio entity IDs renamed",
       "description": "Configured Ampio entity IDs were renamed once using their YAML names and areas. Update references in automations, scripts, and dashboards. Registry identity, device associations, and user preferences were preserved.\n\n{renames}"
+    }
+  },
+  "selector": {
+    "transport": {
+      "options": {
+        "waveshare": "Waveshare (TCP)",
+        "mqtt": "Ampio (MQTT)"
+      }
     }
   }
 }

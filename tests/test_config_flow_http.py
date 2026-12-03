@@ -3,6 +3,7 @@
 from http import HTTPStatus
 from unittest.mock import AsyncMock, patch
 
+import aioampio
 import pytest
 import yaml
 from aiohttp.test_utils import TestClient
@@ -16,6 +17,7 @@ from pytest_homeassistant.typing import ClientSessionGenerator
 from .conftest import CONFIG
 from .test_config_flow import INPUT, discovery
 from .test_integration import make_entry
+from .test_mqtt_flow import MQTT_INPUT
 
 FLOW_URL = "/api/config/config_entries/flow"
 
@@ -56,9 +58,55 @@ async def test_manual_form_http(config_client: TestClient) -> None:
     assert result["type"] == "form"
     assert result["step_id"] == "user"
     fields = {field["name"]: field for field in result["data_schema"]}
-    assert set(fields) == {"host", "port", "config_url", "gateway_mac"}
+    assert set(fields) == {"transport"}
+    response = await config_client.post(
+        f"{FLOW_URL}/{result['flow_id']}", json={"transport": "waveshare"}
+    )
+    assert response.status == HTTPStatus.OK
+    result = await response.json()
+    fields = {field["name"]: field for field in result["data_schema"]}
+    assert set(fields) == {"transport", "host", "port", "config_url", "gateway_mac"}
     assert fields["host"]["type"] == "string"
     assert fields["port"]["default"] == 20001
+
+
+@pytest.mark.skipif(not hasattr(aioampio, "MqttBus"), reason="Requires aioampio MQTT")
+async def test_mqtt_form_http(config_client: TestClient) -> None:
+    """The frontend can serialize MQTT selectors and mask password input."""
+    response = await config_client.post(FLOW_URL, json={"handler": "ampio"})
+    result = await response.json()
+    response = await config_client.post(
+        f"{FLOW_URL}/{result['flow_id']}", json={"transport": "mqtt"}
+    )
+    assert response.status == HTTPStatus.OK
+    result = await response.json()
+    fields = {field["name"]: field for field in result["data_schema"]}
+    assert fields["port"]["default"] == 1883
+    assert fields["receive_topic"]["default"] == "hw/in"
+    assert fields["password"]["selector"]["text"]["type"] == "password"
+    assert "default" not in fields["password"]
+    assert "gateway_mac" not in fields
+
+
+@pytest.mark.skipif(not hasattr(aioampio, "MqttBus"), reason="Requires aioampio MQTT")
+async def test_mqtt_reconfigure_password_http(
+    hass: HomeAssistant, config_client: TestClient
+) -> None:
+    """Stored passwords never appear in JSON sent to the reconfiguration UI."""
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        entry, version=3, data={**entry.data, **MQTT_INPUT}
+    )
+    response = await config_client.post(
+        FLOW_URL, json={"handler": "ampio", "entry_id": entry.entry_id}
+    )
+    assert response.status == HTTPStatus.OK
+    result = await response.json()
+    assert MQTT_INPUT["password"] not in str(result)
+    fields = {field["name"]: field for field in result["data_schema"]}
+    assert fields["port"]["default"] == 1883
+    assert fields["username"]["default"] == MQTT_INPUT["username"]
 
 
 async def test_reconfigure_form_http(
@@ -101,6 +149,10 @@ async def test_error_form_http(config_client: TestClient) -> None:
     assert response.status == HTTPStatus.OK
     flow = await response.json()
     response = await config_client.post(
+        f"{FLOW_URL}/{flow['flow_id']}", json={"transport": "waveshare"}
+    )
+    assert response.status == HTTPStatus.OK
+    response = await config_client.post(
         f"{FLOW_URL}/{flow['flow_id']}",
         json={**INPUT, "config_url": "file:///tmp/config.yaml"},
     )
@@ -115,6 +167,10 @@ async def test_blank_host_http(config_client: TestClient, host: str) -> None:
     response = await config_client.post(FLOW_URL, json={"handler": "ampio"})
     assert response.status == HTTPStatus.OK
     flow = await response.json()
+    response = await config_client.post(
+        f"{FLOW_URL}/{flow['flow_id']}", json={"transport": "waveshare"}
+    )
+    assert response.status == HTTPStatus.OK
     response = await config_client.post(
         f"{FLOW_URL}/{flow['flow_id']}", json={**INPUT, "host": host}
     )

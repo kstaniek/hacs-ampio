@@ -8,6 +8,7 @@ import re
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
+import aioampio
 import aiohttp
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
@@ -20,7 +21,7 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import selector
@@ -33,13 +34,25 @@ from .const import (
     CONF_GATEWAY_MAC,
     CONF_MODULE_TIMEOUT,
     CONF_MODULE_TIMEOUTS,
+    CONF_MQTT_TLS,
+    CONF_RECEIVE_TOPIC,
+    CONF_SEND_TOPIC,
+    CONF_TRANSPORT,
     CONFIG_VERSION,
-    DEFAULT_CAN_CHANNEL,
-    DEFAULT_CAN_INTERFACE,
     DEFAULT_MODULE_TIMEOUT,
+    DEFAULT_MQTT_PORT,
     DEFAULT_PORT,
+    DEFAULT_RECEIVE_TOPIC,
+    DEFAULT_SEND_TOPIC,
     DOMAIN,
     MAX_PORT,
+    TRANSPORT_MQTT,
+    TRANSPORT_WAVESHARE,
+)
+from .transport import (
+    connection_description,
+    connection_kwargs,
+    transport,
 )
 from .utils import describe_can_connection
 
@@ -76,22 +89,89 @@ def normalize_mac(value: str) -> str:
 
 def input_schema(defaults: dict[str, Any]) -> vol.Schema:
     """Validate endpoint and configuration URL input with suggested values."""
+    mqtt = transport(defaults) == TRANSPORT_MQTT
+    port = DEFAULT_MQTT_PORT if mqtt else DEFAULT_PORT
+    fields = {
+        vol.Required(CONF_TRANSPORT, default=transport(defaults)): transport_selector(),
+    }
+    if mqtt:
+        fields.update(
+            {
+                vol.Optional(
+                    CONF_USERNAME, default=defaults.get(CONF_USERNAME, "")
+                ): cv.string,
+                vol.Optional(CONF_PASSWORD): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                ),
+                vol.Required(
+                    CONF_MQTT_TLS, default=defaults.get(CONF_MQTT_TLS, False)
+                ): cv.boolean,
+                vol.Required(
+                    CONF_RECEIVE_TOPIC,
+                    default=defaults.get(CONF_RECEIVE_TOPIC, DEFAULT_RECEIVE_TOPIC),
+                ): cv.string,
+                vol.Required(
+                    CONF_SEND_TOPIC,
+                    default=defaults.get(CONF_SEND_TOPIC, DEFAULT_SEND_TOPIC),
+                ): cv.string,
+            }
+        )
+    else:
+        fields[
+            vol.Optional(CONF_GATEWAY_MAC, default=defaults.get(CONF_GATEWAY_MAC, ""))
+        ] = cv.string
     return vol.Schema(
         {
+            **fields,
             vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): vol.All(
                 cv.string, vol.Length(min=1)
             ),
-            vol.Required(
-                CONF_PORT, default=defaults.get(CONF_PORT, DEFAULT_PORT)
-            ): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_PORT)),
+            vol.Required(CONF_PORT, default=defaults.get(CONF_PORT, port)): vol.All(
+                vol.Coerce(int), vol.Range(min=1, max=MAX_PORT)
+            ),
             vol.Required(
                 CONF_CONFIG_URL, default=defaults.get(CONF_CONFIG_URL, "")
             ): cv.string,
-            vol.Optional(
-                CONF_GATEWAY_MAC, default=defaults.get(CONF_GATEWAY_MAC, "")
-            ): cv.string,
         }
     )
+
+
+def transport_selector() -> selector.SelectSelector:
+    """Offer the supported transports with translated labels."""
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[TRANSPORT_WAVESHARE, TRANSPORT_MQTT]
+            if hasattr(aioampio, "MqttBus")
+            else [TRANSPORT_WAVESHARE],
+            translation_key="transport",
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+def mqtt_settings(
+    user_input: dict[str, Any], defaults: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Normalize MQTT settings and retain an omitted stored password."""
+    data = {
+        CONF_USERNAME: user_input.get(CONF_USERNAME, ""),
+        CONF_PASSWORD: user_input.get(CONF_PASSWORD, defaults.get(CONF_PASSWORD, "")),
+        CONF_MQTT_TLS: user_input.get(CONF_MQTT_TLS, False),
+    }
+    errors = {}
+    for key, default in (
+        (CONF_RECEIVE_TOPIC, DEFAULT_RECEIVE_TOPIC),
+        (CONF_SEND_TOPIC, DEFAULT_SEND_TOPIC),
+    ):
+        try:
+            data[key] = aioampio.validate_mqtt_topic(user_input.get(key, default))
+        except ValueError:
+            errors[key] = "invalid_topic"
+    if not errors and data[CONF_RECEIVE_TOPIC] == data[CONF_SEND_TOPIC]:
+        errors[CONF_SEND_TOPIC] = "same_topic"
+    if data[CONF_PASSWORD] and not data[CONF_USERNAME]:
+        errors[CONF_USERNAME] = "username_required"
+    return data, errors
 
 
 class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
@@ -109,6 +189,8 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
         """Initialize discovery form defaults."""
         self._discovered: dict[str, Any] = {}
         self._discovery_name = ""
+        self._selected_transport = TRANSPORT_WAVESHARE
+        self._mqtt_password: str | None = None
 
     async def download_and_update_config(  # noqa: PLR0911 - Distinct download and parse errors.
         self, url_str: str
@@ -142,16 +224,10 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
         return data, {}
 
     async def _async_validate_config(
-        self, config: dict[str, Any], host: str, port: int
+        self, config: dict[str, Any], data: dict[str, Any]
     ) -> dict[str, str]:
         """Validate through the library and connect without transmitting commands."""
-        api = AmpioCanBridge(
-            config,
-            interface=DEFAULT_CAN_INTERFACE,
-            channel=DEFAULT_CAN_CHANNEL,
-            host=host,
-            port=port,
-        )
+        api = AmpioCanBridge(config, **connection_kwargs(data))
         try:
             try:
                 await api.initialize()
@@ -174,6 +250,16 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any], *, step_id: str
     ) -> ConfigFlowResult:
         """Validate input and create or update an endpoint without duplicates."""
+        selected = transport(user_input)
+        if selected != self._selected_transport:
+            self._selected_transport = selected
+            self._mqtt_password = None
+            defaults = {
+                CONF_TRANSPORT: selected,
+                CONF_HOST: user_input[CONF_HOST],
+                CONF_CONFIG_URL: user_input[CONF_CONFIG_URL],
+            }
+            return self._show_form(step_id, defaults)
         host = user_input[CONF_HOST].strip()
         if not host:
             return self._show_form(step_id, user_input, {CONF_HOST: "invalid_host"})
@@ -181,33 +267,46 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry() if step_id == "reconfigure" else None
         defaults = entry.data if entry is not None else self._discovered
         try:
-            mac = normalize_mac(
-                user_input.get(CONF_GATEWAY_MAC, defaults.get(CONF_GATEWAY_MAC, ""))
+            mac = (
+                ""
+                if selected == TRANSPORT_MQTT
+                else normalize_mac(
+                    user_input.get(CONF_GATEWAY_MAC, defaults.get(CONF_GATEWAY_MAC, ""))
+                )
             )
         except ValueError:
             return self._show_form(
                 step_id, user_input, {CONF_GATEWAY_MAC: "invalid_mac"}
             )
         url_str = user_input[CONF_CONFIG_URL].strip()
+        data = {
+            CONF_TRANSPORT: selected,
+            CONF_HOST: host,
+            CONF_PORT: port,
+            CONF_CONFIG_URL: url_str,
+            CONF_GATEWAY_MAC: mac,
+        }
+        if selected == TRANSPORT_MQTT:
+            mqtt_defaults = dict(defaults)
+            if self._mqtt_password is not None:
+                mqtt_defaults[CONF_PASSWORD] = self._mqtt_password
+            mqtt_data, errors = mqtt_settings(user_input, mqtt_defaults)
+            self._mqtt_password = mqtt_data[CONF_PASSWORD]
+            if errors:
+                return self._show_form(step_id, user_input, errors)
+            data.update(mqtt_data)
         unique_id = endpoint_id(host, port)
         entry_id = entry.entry_id if entry is not None else None
-        if self._endpoint_configured(unique_id, entry_id, mac):
+        if self._endpoint_configured(unique_id, entry_id, mac, data):
             return self.async_abort(reason="already_configured")
 
         config, errors = await self.download_and_update_config(url_str)
         if not errors:
-            errors = await self._async_validate_config(config, host, port)
+            errors = await self._async_validate_config(config, data)
         if not errors:
-            if self._endpoint_configured(unique_id, entry_id, mac):
+            if self._endpoint_configured(unique_id, entry_id, mac, data):
                 return self.async_abort(reason="already_configured")
-            data = {
-                **(entry.data if entry is not None else {}),
-                CONF_HOST: host,
-                CONF_PORT: port,
-                CONF_CONFIG_URL: url_str,
-                CONF_CONFIG: config,
-                CONF_GATEWAY_MAC: mac,
-            }
+            data[CONF_CONFIG] = config
             if entry is not None:
                 old_host = entry.data[CONF_HOST]
                 old_port = int(entry.data[CONF_PORT])
@@ -215,9 +314,10 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
                     entry.unique_id,
                     f"{old_host}:{old_port}",
                     describe_can_connection(old_host, old_port),
+                    connection_description(dict(entry.data)),
                 }
                 title = (
-                    describe_can_connection(host, port)
+                    connection_description(data)
                     if entry.title in automatic_titles
                     else entry.title
                 )
@@ -226,27 +326,49 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
                     if entry.update_listeners
                     else self.async_update_reload_and_abort
                 )
+                retained = {
+                    key: value
+                    for key, value in entry.data.items()
+                    if key
+                    not in (
+                        CONF_USERNAME,
+                        CONF_PASSWORD,
+                        CONF_MQTT_TLS,
+                        CONF_RECEIVE_TOPIC,
+                        CONF_SEND_TOPIC,
+                    )
+                }
                 return update(
                     entry,
                     unique_id=gateway_id(mac, port),
                     title=title,
-                    data_updates=data,
+                    data={**retained, **data},
                     reason="reconfigure_successful",
                 )
             await self.async_set_unique_id(gateway_id(mac, port))
-            if self._endpoint_configured(unique_id, mac=mac):
+            if self._endpoint_configured(unique_id, mac=mac, data=data):
                 return self.async_abort(reason="already_configured")
             return self.async_create_entry(
-                title=describe_can_connection(host, port), data=data
+                title=connection_description(data), data=data
             )
         return self._show_form(step_id, user_input, errors)
 
     def _endpoint_configured(
-        self, unique_id: str, entry_id: str | None = None, mac: str = ""
+        self,
+        unique_id: str,
+        entry_id: str | None = None,
+        mac: str = "",
+        data: dict[str, Any] | None = None,
     ) -> bool:
         """Match both current and legacy endpoint identities."""
         return any(
             existing.entry_id != entry_id
+            and transport(dict(existing.data)) == transport(data or {})
+            and (
+                transport(data or {}) != TRANSPORT_MQTT
+                or existing.data.get(CONF_RECEIVE_TOPIC, DEFAULT_RECEIVE_TOPIC)
+                == (data or {}).get(CONF_RECEIVE_TOPIC, DEFAULT_RECEIVE_TOPIC)
+            )
             and (
                 (
                     existing.data.get(CONF_HOST) is not None
@@ -273,7 +395,9 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
         """Show input while retaining values after a download error."""
         return self.async_show_form(
             step_id=step_id,
-            data_schema=input_schema(defaults),
+            data_schema=input_schema(
+                {**defaults, CONF_TRANSPORT: self._selected_transport}
+            ),
             errors=errors or {},
             description_placeholders={"name": self._discovery_name},
         )
@@ -283,8 +407,20 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Handle manual setup."""
         if user_input is not None:
+            if CONF_HOST not in user_input:
+                self._selected_transport = user_input[CONF_TRANSPORT]
+                return self._show_form("user", {})
             return await self._async_submit(user_input, step_id="user")
-        return self._show_form("user", {})
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_TRANSPORT, default=TRANSPORT_WAVESHARE
+                    ): transport_selector()
+                }
+            ),
+        )
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -296,6 +432,7 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="missing_entry")
         if user_input is not None:
             return await self._async_submit(user_input, step_id="reconfigure")
+        self._selected_transport = transport(dict(entry.data))
         return self._show_form("reconfigure", dict(entry.data))
 
     async def async_step_zeroconf(
@@ -328,7 +465,8 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
                 (
                     entry
                     for entry in self._async_current_entries()
-                    if entry.unique_id == gateway_id(mac, port)
+                    if transport(dict(entry.data)) == TRANSPORT_WAVESHARE
+                    and entry.unique_id == gateway_id(mac, port)
                 ),
                 None,
             ):
@@ -349,7 +487,11 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
         except ValueError:
             return self.async_abort(reason="invalid_discovery")
         for entry in self._async_current_entries():
-            if not mac or entry.data.get(CONF_GATEWAY_MAC) != mac:
+            if (
+                transport(dict(entry.data)) != TRANSPORT_WAVESHARE
+                or not mac
+                or entry.data.get(CONF_GATEWAY_MAC) != mac
+            ):
                 continue
             self._update_gateway_address(entry, discovery_info.ip)
         return self.async_abort(reason="already_configured")
