@@ -22,6 +22,7 @@ from .conftest import CONFIG
 from .test_integration import make_entry, setup_entry
 
 INPUT = {
+    "transport": "waveshare",
     "host": "192.0.2.1",
     "port": 20001,
     "gateway_mac": "",
@@ -54,6 +55,9 @@ async def test_manual_setup(
         "ampio", context={"source": SOURCE_USER}
     )
     assert result["type"] == FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"transport": "waveshare"}
+    )
     with patch(
         "custom_components.ampio.async_setup_entry", new=AsyncMock(return_value=True)
     ):

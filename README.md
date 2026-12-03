@@ -34,10 +34,54 @@ After installation, configure the integration via the Home Assistant UI:
 
 1. Go to **Settings > Devices & Services**.
 2. Click **Add Integration** and search for "Ampio".
-3. Follow the setup instructions.
+3. Select **Waveshare (TCP)** or **Ampio (MQTT)**, then enter the connection
+   settings and the HTTP(S) URL of your Ampio YAML configuration.
+
+### Transport settings
+
+| Transport | Settings | Defaults |
+| --- | --- | --- |
+| Waveshare (TCP) | Gateway host, port, optional gateway Ethernet MAC | Port `20001`, CAN channel `can0` |
+| Ampio (MQTT) | Broker host, port, optional username/password, TLS, receive and send topics | Port `1883`, receive `hw/in`, send `hw/out` |
+
+Integration 0.13.0 requires aioampio 2.8.0, which provides the MQTT transport.
+MQTT connects directly to the Ampio broker; it does not require Home Assistant's
+MQTT integration. The broker account must have permission to subscribe to the
+native hardware receive topic and publish to the hardware send topic. Standard
+accounts restricted to Ampio's object API may not have those permissions.
+This transport uses the native hardware bridge, rather than the decoded
+`ampio/from/.../state/...` topics. Both topics must be explicit, without `+` or
+`#` wildcards, and must differ. Topic prefixes can be configured for bridged
+installations. The same YAML, entities and controllers are used by both transports.
+
+Enable **Use TLS** for an encrypted MQTT connection and set the broker's TLS
+port (commonly `8883`). Certificates and hostnames are verified using the system
+trust store. Each connection uses an automatically generated, unique client ID.
+Passwords are stored in the Home Assistant config entry. Reconfiguration does
+not display the saved password: leaving the password field untouched keeps it,
+and submitting an empty value clears it.
+
+To switch an existing installation, open **Ampio > Reconfigure**, select the
+transport and submit. The form then shows the selected transport's settings
+with its default port. Enter the settings and submit again to validate and save.
+The entry, device associations and entity registry IDs are retained. Failed
+validation keeps the running connection and saved settings intact. Existing
+entries without a transport setting continue using Waveshare automatically.
+
+The MQTT wire format follows the
+[native hardware bridge research](https://github.com/kstaniek/rust-ampio-discovery/blob/main/docs/mqtt.md):
+receive records are ASCII hex `length + CAN ID (big endian) + data`; send records
+are ASCII hex `02 + (80 | DLC) + CAN ID (big endian) + data`.
+Commands use QoS 1 and are never retained. Broker acknowledgment confirms broker
+receipt; physical device acceptance still depends on the gateway and module.
+Connection failures create fresh sessions through aioampio's reconnect loop;
+pending commands are not carried into the next session. Retained receive
+messages are ignored to avoid replaying stale touch events or module traffic.
+Setup checks the MQTT connection and receive subscription without publishing
+commands; it cannot prove the broker's publish permissions or CAN connectivity.
 
 Setup and reconfiguration validate the downloaded YAML through `aioampio` and
-check that the CAN gateway can connect. These checks send no device commands.
+check that the selected transport can connect. These checks send no device commands.
 If validation or connection fails, the form reports the problem and keeps the
 existing configuration and connection unchanged. Correct the input and retry.
 

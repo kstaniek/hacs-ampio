@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.13.0
+
+- Add Waveshare TCP / Ampio MQTT selection during setup and reconfiguration.
+  Configure broker address, credentials, verified TLS and native hardware topics.
+- Require aioampio 2.8.0; the library owns the MQTT backend, wire codec and Paho
+  dependency. Keep Home Assistant configuration and entity lifecycle here.
+- Preserve existing Waveshare entries and entity identities when switching
+  transports. Validate connections without commands and retain saved settings
+  when a switch fails. Never return saved passwords in configuration forms.
+- Cover MQTT broker failures, reconnects and Home Assistant sensor/control paths
+  with an isolated MQTT peer. Physical MQTT gateway acceptance remains pending.
+
 ## 0.12.0
 
 - Add M-DOT-2 (model 33), M-DOT-6 (model 32) and M-DOT-9 (model 11) through

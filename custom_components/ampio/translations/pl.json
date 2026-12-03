@@ -3,48 +3,84 @@
     "step": {
       "user": {
         "title": "Połącz z Ampio",
-        "description": "Podaj host, port oraz adres URL konfiguracji (YAML).",
+        "description": "Wybierz transport, a następnie skonfiguruj bramkę CAN lub broker MQTT i adres URL pliku YAML. Zmiana transportu wyświetli odpowiednie pola; zatwierdź je ponownie, aby sprawdzić i zapisać ustawienia.",
         "data": {
-          "host": "Host",
+          "host": "Adres bramki lub brokera",
           "port": "Port",
           "config_url": "Adres URL konfiguracji",
-          "gateway_mac": "Adres MAC bramki (opcjonalnie)"
+          "gateway_mac": "Adres MAC bramki (opcjonalnie)",
+          "transport": "Transport",
+          "username": "Użytkownik MQTT",
+          "password": "Hasło MQTT",
+          "mqtt_tls": "Użyj TLS",
+          "receive_topic": "Temat odbioru CAN",
+          "send_topic": "Temat wysyłania CAN"
         },
         "data_description": {
-          "host": "Adres IP lub nazwa hosta mostka Ampio CAN",
-          "port": "Numer portu (domyślnie: 20001)",
+          "host": "Adres IP lub nazwa hosta bramki CAN albo brokera MQTT.",
+          "port": "TCP: 20001; MQTT: 1883; MQTT z TLS zwykle 8883.",
           "config_url": "Adres URL pliku konfiguracji YAML (http(s)://...)",
-          "gateway_mac": "Adres MAC z etykiety lub konfiguracji bramki. Pozwala rozpoznać bramkę po zmianie adresu IP."
+          "gateway_mac": "Adres MAC z etykiety lub konfiguracji bramki. Pozwala rozpoznać bramkę po zmianie adresu IP.",
+          "transport": "Waveshare TCP lub natywny mostek sprzętowy MQTT Ampio.",
+          "username": "Konto z prawem odczytu i zapisu surowych tematów sprzętowych MQTT.",
+          "password": "Pomiń pole, aby zachować zapisane hasło. Pusta wartość usuwa hasło.",
+          "mqtt_tls": "Weryfikuje certyfikat brokera za pomocą systemowego magazynu certyfikatów.",
+          "receive_topic": "Domyślnie hw/in. Jeden temat bez symboli wieloznacznych.",
+          "send_topic": "Domyślnie hw/out. Musi różnić się od tematu odbioru."
         }
       },
       "reconfigure": {
         "title": "Przekonfiguruj Ampio",
-        "description": "Zaktualizuj host, port lub adres URL konfiguracji.",
+        "description": "Wybierz transport, a następnie skonfiguruj bramkę CAN lub broker MQTT i adres URL pliku YAML. Zmiana transportu wyświetli odpowiednie pola; zatwierdź je ponownie, aby sprawdzić i zapisać ustawienia.",
         "data": {
-          "host": "Host",
+          "host": "Adres bramki lub brokera",
           "port": "Port",
           "config_url": "Adres URL konfiguracji",
-          "gateway_mac": "Adres MAC bramki (opcjonalnie)"
+          "gateway_mac": "Adres MAC bramki (opcjonalnie)",
+          "transport": "Transport",
+          "username": "Użytkownik MQTT",
+          "password": "Hasło MQTT",
+          "mqtt_tls": "Użyj TLS",
+          "receive_topic": "Temat odbioru CAN",
+          "send_topic": "Temat wysyłania CAN"
         },
         "data_description": {
-          "host": "Adres IP lub nazwa hosta mostka Ampio CAN",
-          "port": "Numer portu (domyślnie: 20001)",
+          "host": "Adres IP lub nazwa hosta bramki CAN albo brokera MQTT.",
+          "port": "TCP: 20001; MQTT: 1883; MQTT z TLS zwykle 8883.",
           "config_url": "Adres URL pliku konfiguracji YAML (http(s)://...)",
-          "gateway_mac": "Adres MAC z etykiety lub konfiguracji bramki. Pozwala rozpoznać bramkę po zmianie adresu IP."
+          "gateway_mac": "Adres MAC z etykiety lub konfiguracji bramki. Pozwala rozpoznać bramkę po zmianie adresu IP.",
+          "transport": "Waveshare TCP lub natywny mostek sprzętowy MQTT Ampio.",
+          "username": "Konto z prawem odczytu i zapisu surowych tematów sprzętowych MQTT.",
+          "password": "Pomiń pole, aby zachować zapisane hasło. Pusta wartość usuwa hasło.",
+          "mqtt_tls": "Weryfikuje certyfikat brokera za pomocą systemowego magazynu certyfikatów.",
+          "receive_topic": "Domyślnie hw/in. Jeden temat bez symboli wieloznacznych.",
+          "send_topic": "Domyślnie hw/out. Musi różnić się od tematu odbioru."
         }
       },
       "discovery_confirm": {
         "data": {
-          "host": "Host",
+          "host": "Adres bramki lub brokera",
           "port": "Port",
           "config_url": "Adres URL konfiguracji",
-          "gateway_mac": "Adres MAC bramki (opcjonalnie)"
+          "gateway_mac": "Adres MAC bramki (opcjonalnie)",
+          "transport": "Transport",
+          "username": "Użytkownik MQTT",
+          "password": "Hasło MQTT",
+          "mqtt_tls": "Użyj TLS",
+          "receive_topic": "Temat odbioru CAN",
+          "send_topic": "Temat wysyłania CAN"
         },
         "data_description": {
-          "host": "Adres IP lub nazwa hosta mostka Ampio CAN",
-          "port": "Numer portu (domyślnie: 20001)",
+          "host": "Adres IP lub nazwa hosta bramki CAN albo brokera MQTT.",
+          "port": "TCP: 20001; MQTT: 1883; MQTT z TLS zwykle 8883.",
           "config_url": "Adres URL pliku konfiguracji YAML (http(s)://...)",
-          "gateway_mac": "Adres MAC z etykiety lub konfiguracji bramki. Pozwala rozpoznać bramkę po zmianie adresu IP."
+          "gateway_mac": "Adres MAC z etykiety lub konfiguracji bramki. Pozwala rozpoznać bramkę po zmianie adresu IP.",
+          "transport": "Waveshare TCP lub natywny mostek sprzętowy MQTT Ampio.",
+          "username": "Konto z prawem odczytu i zapisu surowych tematów sprzętowych MQTT.",
+          "password": "Pomiń pole, aby zachować zapisane hasło. Pusta wartość usuwa hasło.",
+          "mqtt_tls": "Weryfikuje certyfikat brokera za pomocą systemowego magazynu certyfikatów.",
+          "receive_topic": "Domyślnie hw/in. Jeden temat bez symboli wieloznacznych.",
+          "send_topic": "Domyślnie hw/out. Musi różnić się od tematu odbioru."
         },
         "title": "Wykryto mostek Ampio CAN",
         "description": "Połącz z {name}. Potwierdź adres i port oraz podaj adres URL konfiguracji YAML."
@@ -59,13 +95,16 @@
     },
     "error": {
       "invalid_url": "Adres URL musi używać protokołu http(s).",
-      "cannot_connect": "Nie można połączyć się z serwerem konfiguracji lub bramką CAN.",
+      "cannot_connect": "Nie można połączyć się z serwerem konfiguracji, bramką CAN lub brokerem MQTT albo subskrybować tematu odbioru.",
       "timeout": "Przekroczono limit czasu podczas pobierania pliku.",
       "invalid_yaml": "Plik musi zawierać konfigurację YAML w postaci mapowania.",
       "invalid_host": "Podaj adres IP lub nazwę hosta.",
       "invalid_config": "Plik nie zawiera prawidłowej konfiguracji Ampio.",
       "unknown": "Wystąpił nieoczekiwany błąd.",
-      "invalid_mac": "Podaj prawidłowy adres MAC lub pozostaw pole puste."
+      "invalid_mac": "Podaj prawidłowy adres MAC lub pozostaw pole puste.",
+      "invalid_topic": "Podaj niepusty temat MQTT bez symboli +, # i znaków null.",
+      "same_topic": "Temat wysyłania musi różnić się od tematu odbioru.",
+      "username_required": "Podaj użytkownika dla tego hasła MQTT."
     },
     "flow_title": "{name}"
   },
@@ -170,6 +209,14 @@
     "entity_names_migrated": {
       "title": "Zmieniono identyfikatory encji Ampio",
       "description": "Identyfikatory skonfigurowanych encji Ampio zostały jednorazowo zmienione na podstawie nazw i obszarów z konfiguracji YAML. Zaktualizuj odwołania w automatyzacjach, skryptach i pulpitach. Zachowano tożsamość encji, przypisania do urządzeń i ustawienia użytkownika.\n\n{renames}"
+    }
+  },
+  "selector": {
+    "transport": {
+      "options": {
+        "waveshare": "Waveshare (TCP)",
+        "mqtt": "Ampio (MQTT)"
+      }
     }
   }
 }
