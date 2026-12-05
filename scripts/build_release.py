@@ -23,6 +23,7 @@ def build(output: Path) -> dict:
         and not path.is_symlink()
         and "__pycache__" not in path.parts
         and not path.name.startswith(".")
+        and path.name != "config.yaml"
         and path.suffix not in (".pyc", ".pyo", ".zip")
     }
     required = {

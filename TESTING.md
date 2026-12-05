@@ -1218,3 +1218,43 @@ and `artifact-report.json`. All 60 installed files match the final ZIP, SHA-256
 `f65329178d1c263a510433791c08fcbed9b20df6d6b794d422c50c90c31d73ac`.
 Only the dedicated 18888 broker was interrupted. The isolated 8128 beta and its
 synthetic broker remain running for further user testing.
+
+## Published 0.14.0b2 verification (2026-12-05)
+
+The release PR passed all 26 GitHub checks before merging. aioampio 2.9.0 was
+published first, after 788 local tests, pre-commit, and Python 3.12/3.13/3.14 CI.
+Its public PyPI wheel was downloaded using pip and compared with the released
+source. A full integration run with that wheel passed 665 tests on HA 2026.12.0.
+
+The published prerelease is pinned to commit
+`97b7e0ccf1dfe78be896bf11dc52f09814abd004`. Stable 0.13.0 remains the default.
+The public tag's README, Marketplace metadata, and manifest match the checked
+source. The automated release workflow completed successfully.
+
+The final downloaded `ampio.zip` contains **59 runtime files**. Its code matches
+the tested candidate. The workflow reserialized `manifest.json` without changing
+its values. The clean CI checkout also omitted the ignored local `config.yaml`
+that had been included by the local builder; it is not part of the final release.
+A follow-up packaging fix excludes that filename explicitly and tests identical
+archives with and without local YAML. This packaging change does not alter the
+published beta's runtime code or its immutable tag.
+
+Published SHA-256 values:
+
+```text
+aioampio-2.9.0-py3-none-any.whl
+6be88d4159b5bd500489cc31dd49a24073d99ffe6ccc4da92aba19e81735972c
+
+ampio.zip
+b576c3cd24bd4ac6ed48d41a9229891feedeea867a6f8ef46d221b97fd848181
+```
+
+The isolated 8128 instance was stopped and its component directory moved aside.
+Only the downloaded public ZIP was extracted into a new directory, without the
+legacy YAML or source shadowing. Cold startup with the public wheel retained
+all 551 registry identities/preferences and the full active configuration.
+Incoming synthetic MQTT records again produced one Satel motion event and
+`press_start`/`press_end` button events, preserving binary clearance and emitting
+no device-control frames. This is packaged synthetic acceptance, not physical
+hardware or a completed Marketplace GUI installation. Production HA was not
+changed. Private verification receipts are under `/tmp/ampio-publish-20261205/`.
