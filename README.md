@@ -10,6 +10,34 @@ The beta adds a visual configuration panel and changes button event names.
 Back up Home Assistant before upgrading. Keep the backup until you have tested
 your modules and automations.
 
+## Supported Ampio modules
+
+The integration currently supports the following module models. Available
+functions depend on the module's PCB, firmware and configured CAN broadcasts.
+The profile column describes the visual panel's dedicated editors; existing
+YAML mappings may expose additional supported functions on other revisions.
+
+| Module | Functions available in Home Assistant | Visual panel profile / limits |
+| --- | --- | --- |
+| **M-REL-8s** (`MREL8S`) | Relay outputs as lights or switches, feedback and native light groups | Output editor for PCB **5 and 7** |
+| **M-DIM** (`MDIM`) | Dimmable lights and output feedback | Output editor for PCB **2** |
+| **M-LED** (`MLED`) | Dimmable lights, feedback and native light groups | Output editor for PCB **3 and 8** |
+| **M-INOC-4p** (`MINOC4P`) | Outputs as lights or switches, dimming where supported, and binary inputs | Output editor for PCB **2** |
+| **M-RGBW** (`MRGBW`) | RGBW lighting with separate red, green, blue and white channels | RGBW editor for PCB **6** |
+| **M-ROL-4s** (`MROL4S`) | Shutters/blinds, position and supported tilt feedback, valve mappings and wired inputs | Motor editor for PCB **2 and 3**; wired inputs can be binary sensors or button events |
+| **M-RT** (`MRT16S`) | Heating zones, current/target temperatures and heating status | Zone editor; control availability depends on the supported revision |
+| **M-SENS** (`MSENS`) | Environmental measurements supported by the installed version | Includes older modules with only temperature, humidity and relative pressure |
+| **M-DOT-2, M-DOT-4, M-DOT-6, M-DOT-9 and M-DOT-15** | Physical button events and configurable gestures; lighting, status LEDs and buzzers where supported | Older **M-DOT-15** revisions support inputs, while new lighting/status/buzzer configuration remains limited |
+| **M-SERV-s** (`MSERVS`) | Inputs, configured outputs, measurements and flags | Functions are grouped by type; new proposals depend on the available profile and discovery data |
+| **M-COM** (`MCOM`, Satel integration) | Binary inputs, alarm zones, last-command status and optional motion events | Separate input/zone configuration and selectable binary-sensor device classes |
+| **M-RDN-5** (`MRDN5`) | Five CAN-bus voltages, two supply voltages, bus/supply statuses and supply alarms | Read-only telemetry profile for PCB **2**, with **0.1 V** display precision |
+| **M-METEO** (`MMETEO`, legacy station) | Temperature, illuminance, wind speed and rain indication | Read-only weather profile for PCB **1**; see the [METEO acceptance notes](docs/rdn-meteo-support.md) |
+
+Binary flags can be exposed as sensors or switches on modules that provide them.
+Native Ampio events are installation-wide and are configured separately from
+individual modules. A model appearing in discovery does not by itself mean that
+all of its functions or hardware revisions are supported.
+
 ## Before you start
 
 You need administrator access to Home Assistant and **one** connection method:
