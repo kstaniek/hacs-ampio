@@ -1,6 +1,9 @@
 {
   "domain": "ampio",
   "name": "Ampio",
+  "after_dependencies": [
+    "http"
+  ],
   "codeowners": [
     "@kstaniek"
   ],
