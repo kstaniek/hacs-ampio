@@ -38,14 +38,43 @@ const definitions = [
 ];
 
 export function serverSections(module) {
-  if (module.model !== 10 || module.kind !== "generic") return [];
+  if (![10, 34, 38].includes(module.model) || module.kind !== "generic")
+    return [];
+  const sections =
+    module.model === 10
+      ? definitions
+      : [
+          {
+            key: "measurements",
+            title: module.model === 38 ? "Napięcia" : "Pomiary pogodowe",
+            description:
+              module.model === 34 ? "Pomiary starszej stacji M-METEO." : "",
+            heading: "Pomiar",
+            actionLabel: "pomiar",
+            nameLabel: "pomiaru",
+            channelKind: "measurement",
+          },
+          {
+            key: "status",
+            title:
+              module.model === 38 ? "Diagnostyka zasilania" : "Stany stacji",
+            heading: "Status",
+            actionLabel: "status",
+            nameLabel: "statusu",
+            channelKind: "status",
+          },
+          definitions[3],
+        ];
   const rows = module.rows.filter((r) => r.section !== "functions");
   const kind = (row) =>
-    ["input", "output", "measurement"].includes(row.channel?.kind)
+    (module.model === 10
+      ? ["input", "output", "measurement"]
+      : ["measurement", "status"]
+    ).includes(row.channel?.kind)
       ? row.channel.kind
       : "other";
   const number = (row) => Math.min(...(row.channel?.numbers || []));
-  return definitions
+  return sections
     .map((section) => ({
       ...section,
       rows: rows

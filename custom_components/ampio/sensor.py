@@ -18,6 +18,7 @@ from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN
 from .entity import AmpioBaseEntity
+from .panel_environment import METEO_MODEL, RDN_MODEL
 
 if TYPE_CHECKING:
     from datetime import date, datetime
@@ -162,6 +163,18 @@ class AmpioSensor(AmpioBaseEntity, SensorEntity):
         super().__init__(bridge, controller, resource)
         self._attr_device_class = resource.device_class
         self._attr_native_unit_of_measurement = resource.unit_of_measurement
+        if (
+            self.device
+            and self.device.model.value in (METEO_MODEL, RDN_MODEL)
+            and resource.device_class
+            in ("voltage", "temperature", "illuminance", "wind_speed")
+        ):
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+            if (
+                self.device.model.value == RDN_MODEL
+                and resource.device_class == "voltage"
+            ):
+                self._attr_suggested_display_precision = 1
 
     @property
     def native_value(self) -> StateType | date | datetime | Decimal:

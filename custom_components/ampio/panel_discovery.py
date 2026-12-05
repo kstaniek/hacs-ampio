@@ -18,6 +18,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_CONFIG, DOMAIN, MQTT_INTERFACE
+from .panel_environment import METEO_MODEL, telemetry_slots
 from .panel_project import MCOM_MODEL, MREL_MODEL, MRT_MODEL, PROFILES
 from .panel_specialized import MOTOR_MODEL, RGBW_MODEL, known_profile, profile_limits
 from .panel_storage import entry_revision, revision
@@ -180,7 +181,7 @@ def scan_connection(
         bus.shutdown()
 
 
-def module_seed(row: dict) -> tuple[dict | None, dict, list[str]]:
+def module_seed(row: dict) -> tuple[dict | None, dict, list[str]]:  # noqa: PLR0912 - Each revision has distinct read-only proposals.
     """Prepare supported, initially inactive proposals from authoritative metadata."""
     address = row.get("effective_address")
     if address is None:
@@ -205,6 +206,7 @@ def module_seed(row: dict) -> tuple[dict | None, dict, list[str]]:
     }
     notes = []
     model = row["model"]
+    telemetry = telemetry_slots(seed)
     limits.update(profile_limits(seed, counts))
     if known_profile(seed) and model == MOTOR_MODEL:
         notes.append(
@@ -227,7 +229,20 @@ def module_seed(row: dict) -> tuple[dict | None, dict, list[str]]:
             notes.append(
                 "Liczba wyjść pochodzi z profilu tej rewizji, nie z odczytu kanałów."
             )
-    if model == MSENS_MODEL:
+    if telemetry:
+        for kind, resource in telemetry.values():
+            seed.setdefault(kind, []).append(resource)
+        notes.append(
+            "Profil pomiarowy: wybierz potrzebne pomiary i statusy. "
+            "Nie zmienia ustawień urządzenia."
+        )
+        if model == METEO_MODEL:
+            notes.append(
+                "Profil starszej stacji obejmuje temperaturę, światło i wiatr. "
+                "Deszcz jest odczytywany według profilu tej wersji. "
+                "Inne pomiary wymagają potwierdzenia."
+            )
+    elif model == MSENS_MODEL:
         # Info3's temperature_count is not a list of MSENS measurement types.
         notes.append(
             "Wybierz pomiary obecne w Twojej wersji MSENS. "
@@ -273,8 +288,10 @@ def module_seed(row: dict) -> tuple[dict | None, dict, list[str]]:
             {"id": f"button{n}", "name": f"Przycisk {n}", "states": [f"binout.{n}"]}
             for n in range(1, fields + 1)
         ]
-    elif model not in (MSENS_MODEL, MRT_MODEL, MCOM_MODEL) and not any(
-        k in limits for k in ("outputs", "motors", "rgbw")
+    elif (
+        not telemetry
+        and model not in (MSENS_MODEL, MRT_MODEL, MCOM_MODEL)
+        and not any(k in limits for k in ("outputs", "motors", "rgbw"))
     ):
         notes.append(NO_OUTPUT_PROFILE_NOTE)
     Config.model_validate({"devices": [seed]})

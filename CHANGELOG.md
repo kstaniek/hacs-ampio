@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.14.0b3 — 2026-12-05
+
+- Expose all seven RDN voltage measurements as primary entities, retaining
+  measurement statistics and a default display precision of one decimal place
+  (0.1 V). Its nine error/input statuses are also primary entities; only RX/TX
+  frame counters and Last frame received remain diagnostic for RDN.
+- Add support for M-RDN-5 (model 38, PCB 2) and legacy M-METEO
+  (model 34, PCB 1), requiring aioampio 2.10.0. Include read-only
+  RDN voltage/status profiles, explicit per-sensor scaling, independent exposure,
+  retained inactive slots, and separate telemetry tables. Keep custom mappings
+  intact and prevent diagnostic signals from becoming button events.
+- Add the user-confirmed legacy weather measurements (temperature, illuminance,
+  wind) and a rain binary sensor decoded from the vendor U034.dll PCB-1 profile.
+  Verify full-frame bit 24, active-high polarity, neighboring bits and the
+  separate radio frame layout. Physical wet/dry acceptance remains pending. See
+  [module research and acceptance limits](docs/rdn-meteo-support.md).
 
 ## 0.14.0b2 — 2026-12-05
 

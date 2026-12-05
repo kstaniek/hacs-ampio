@@ -1,15 +1,16 @@
-import { gestureValues, validateGestures } from "./button-gestures.mjs?v=32";
-import { inputBinding, inputModeAllowed } from "./input-buttons.mjs?v=32";
-import { supportsMotionEvent } from "./motion-events.mjs?v=32";
+import { gestureValues, validateGestures } from "./button-gestures.mjs?v=41";
+import { inputBinding, inputModeAllowed } from "./input-buttons.mjs?v=41";
+import { supportsMotionEvent } from "./motion-events.mjs?v=41";
+import { environmentRows } from "./environment.mjs?v=41";
 import {
   touchFieldCounts,
   touchPanelRows,
   touchKindLabels,
   touchSlotAvailable,
-} from "./touch-panel.mjs?v=32";
-import { knownSpecialProfile, specializedRows } from "./specialized.mjs?v=32";
+} from "./touch-panel.mjs?v=41";
+import { knownSpecialProfile, specializedRows } from "./specialized.mjs?v=41";
 /** Browser-only configuration drafts. No Home Assistant or transport writes. */
-import { classLabel, validateDeviceClass } from "./sensor-classes.mjs?v=32";
+import { classLabel, validateDeviceClass } from "./sensor-classes.mjs?v=41";
 export const clone = (value) => structuredClone(value);
 const profiles = {
   4: { pcbs: [5, 7], count: 8, name: "MREL8S" },
@@ -25,6 +26,8 @@ const modelNames = {
   27: "M-DOT-15",
   32: "M-DOT-6",
   33: "M-DOT-2",
+  34: "M-METEO",
+  38: "M-RDN-5",
   3: "MROL",
   4: "MREL8S",
   5: "MDIM",
@@ -49,6 +52,7 @@ const kinds = {
   panel_buzzers: "Sygnalizator",
 };
 export const roleNames = {
+  sensor: "Pomiar",
   none: "Nie udostępniaj",
   light: "Światło włącz/wyłącz",
   dimmable_light: "Światło ściemnialne",
@@ -669,6 +673,7 @@ export function buildProject(configuration) {
         rows =
           touchPanelRows(device, genericRows(device)) ||
           specializedRows(device, genericRows(device)) ||
+          environmentRows(device, genericRows(device)) ||
           genericRows(device);
       if (["outputs", "zones"].includes(kind)) {
         const represented = new Set(
