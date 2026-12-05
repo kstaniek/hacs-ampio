@@ -1,0 +1,32 @@
+send_event:
+  fields:
+    entry_id:
+      selector:
+        config_entry:
+          integration: ampio
+    event_number:
+      required: true
+      example: 34
+      selector:
+        number:
+          min: 0
+          max: 65535
+          step: 1
+          mode: box
+    value:
+      example: 1
+      selector:
+        number:
+          min: 0
+          max: 255
+          step: 1
+          mode: box
+    source_can_id:
+      advanced: true
+      example: 251658240
+      selector:
+        number:
+          min: 0
+          max: 536870911
+          step: 1
+          mode: box

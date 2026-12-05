@@ -30,6 +30,7 @@ from .const import (
 )
 from .panel_features import panel_enabled
 from .panel_storage import manager as panel_transactions
+from .services import async_setup_services
 from .transport import transport
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -57,6 +58,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if not supported_ha():
         LOGGER.error("This Ampio beta requires Home Assistant 2026.12.0 or newer")
         return False
+    async_setup_services(hass)
     await async_sync_panel(hass)
     return True
 

@@ -5,7 +5,7 @@ heating, blinds, switches, alarm zones, and panel buttons in dashboards and
 automations. Connect directly to **Ampio Server using MQTT**, or through an
 optional **Waveshare TCP CAN gateway**.
 
-**Current beta: 0.14.0b2. Requires Home Assistant 2026.12.0 or newer.**
+**Current beta: 0.14.0b4. Requires Home Assistant 2026.12.0 or newer.**
 The beta adds a visual configuration panel and changes button event names.
 Back up Home Assistant before upgrading. Keep the backup until you have tested
 your modules and automations.
@@ -48,7 +48,7 @@ Stable releases are offered by default. To receive this beta:
 
 1. Open **Settings > Devices & services > Marketplace** and select the Ampio repository device.
 2. Enable its disabled **Pre-release** entity, then turn on the switch.
-3. On the repository page, use **⋮ > Install another version** and select **0.14.0b2** if it is not already offered.
+3. On the repository page, use **⋮ > Install another version** and select **0.14.0b4** if it is not already offered.
 4. Install it, then **restart Home Assistant** after updating an existing installation.
 
 See [Marketplace version selection](https://www.home-assistant.io/integrations/marketplace/#installing-another-version)
@@ -87,6 +87,19 @@ Use Home Assistant's floor and area settings to organize rooms, then select thos
 areas in the panel. An entity inherits its module's area unless you choose its
 own area. The panel shows each module's CAN ID, PCB, and protocol for identification.
 
+### Receive and send native Ampio events
+
+Open **Zdarzenia Ampio** in the panel. Add an event number and name, then enable
+reception, a send button, or both. Review and apply the configuration in HA.
+The `ampio.send_event` action can also send a number with an optional value.
+To monitor incoming events, listen for `ampio_native_event` under
+**Developer tools > Events**.
+
+Classic event transmission and Designer-to-HA valued reception were confirmed
+with a real Ampio installation. Ampio 2.0 value-dependent module behavior remains
+experimental. Older rules may treat event 290 as event 34; the panel warns about
+such number aliases. See [native event setup and examples](docs/native-events.md).
+
 ### Import and back up configuration
 
 An external YAML file is optional with the panel. Use **Backup and YAML file**
@@ -102,7 +115,7 @@ viewer page. Example configurations are in
 ## Upgrade an existing Ampio installation
 
 1. Back up Home Assistant and upgrade it to **2026.12.0 or newer**.
-2. Install **0.14.0b2** through Marketplace and restart Home Assistant.
+2. Install **0.14.0b4** through Marketplace and restart Home Assistant.
 3. Keep the existing Ampio integration entry. In its options, enable the beta panel
    and reviewed saves if you want to edit configuration there.
 4. Check module availability, entity areas, and the functions you use.
@@ -119,7 +132,7 @@ a restart alone uses the cached configuration.
 
 ## Manual installation
 
-1. Download **ampio.zip** from the [0.14.0b2 release](https://github.com/kstaniek/hacs-ampio/releases/tag/0.14.0b2).
+1. Download **ampio.zip** from the [0.14.0b4 release](https://github.com/kstaniek/hacs-ampio/releases/tag/0.14.0b4).
 2. Extract its contents into `<HA configuration>/custom_components/ampio/`.
    The result must contain `custom_components/ampio/manifest.json`, not an extra nested directory.
 3. Restart Home Assistant, then add **Ampio** under **Settings > Devices & services**.

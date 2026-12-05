@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.14.0b4 — 2026-12-05
+
+- Warn about low-byte aliases in native event definitions, including valued
+  event 290 matching a legacy event-34 buzzer condition. Label valued support
+  experimental and retain configured numbers without automatic remapping.
+
+- Add installation-wide native Ampio event reception and explicit transmission,
+  requiring aioampio 2.11.0. Support classic pulses and Ampio 2.0 U8 values.
+- Emit every incoming occurrence as `ampio_native_event`, including unknown
+  senders/numbers and repeated identical payloads, without startup replay.
+- Add a Zdarzenia Ampio panel section with named event receivers and send buttons,
+  independent exposure, areas, reviewed saves, history, and portable YAML.
+- Add `ampio.send_event` with an optional value and explicit bridge selection for
+  multiple installations. Do not synthesize reception or retry failed commands.
+- Record user-confirmed classic event 34 transmission to physical panel buzzers
+  after correcting the MQTT hardware topics, plus real Designer-to-HA reception
+  of event 34 with value 1 from CAN sender `0x00000002`.
+- Keep valued HA-to-module transmission experimental until a compatible module's
+  value-dependent response is verified. Classic-only live receive frames remain
+  a separate check; see [native event evidence and acceptance status](docs/native-events.md).
+
 ## 0.14.0b3 — 2026-12-05
 
 - Expose all seven RDN voltage measurements as primary entities, retaining

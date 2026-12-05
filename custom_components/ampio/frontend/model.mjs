@@ -1,16 +1,21 @@
-import { gestureValues, validateGestures } from "./button-gestures.mjs?v=41";
-import { inputBinding, inputModeAllowed } from "./input-buttons.mjs?v=41";
-import { supportsMotionEvent } from "./motion-events.mjs?v=41";
-import { environmentRows } from "./environment.mjs?v=41";
+import {
+  nativeEvents,
+  validateNativeEvents,
+  nativeEventChanges,
+} from "./native-events.mjs?v=43";
+import { gestureValues, validateGestures } from "./button-gestures.mjs?v=43";
+import { inputBinding, inputModeAllowed } from "./input-buttons.mjs?v=43";
+import { supportsMotionEvent } from "./motion-events.mjs?v=43";
+import { environmentRows } from "./environment.mjs?v=43";
 import {
   touchFieldCounts,
   touchPanelRows,
   touchKindLabels,
   touchSlotAvailable,
-} from "./touch-panel.mjs?v=41";
-import { knownSpecialProfile, specializedRows } from "./specialized.mjs?v=41";
+} from "./touch-panel.mjs?v=43";
+import { knownSpecialProfile, specializedRows } from "./specialized.mjs?v=43";
 /** Browser-only configuration drafts. No Home Assistant or transport writes. */
-import { classLabel, validateDeviceClass } from "./sensor-classes.mjs?v=41";
+import { classLabel, validateDeviceClass } from "./sensor-classes.mjs?v=43";
 export const clone = (value) => structuredClone(value);
 const profiles = {
   4: { pcbs: [5, 7], count: 8, name: "MREL8S" },
@@ -610,6 +615,7 @@ function outputRows(device, profile) {
 export function buildProject(configuration) {
   return {
     version: 1,
+    nativeEvents: nativeEvents(configuration),
     modules: (configuration.devices || []).map((device) => {
       const profile = profiles[device.model];
       const known = profile?.pcbs.includes(device.pcb);
@@ -922,6 +928,7 @@ export function setGroupMembers(module, groupKey, keys) {
   return group;
 }
 export function validateProject(project, deviceClasses) {
+  validateNativeEvents(project.nativeEvents);
   for (const module of project.modules) {
     if (!module.name.trim()) throw new Error("Wpisz nazwę modułu.");
     validateFlags(module, deviceClasses);
@@ -1000,7 +1007,7 @@ export function validateProject(project, deviceClasses) {
   }
 }
 export function changesBetween(before, after) {
-  const changes = [];
+  const changes = nativeEventChanges(before.nativeEvents, after.nativeEvents);
   for (const module of after.modules) {
     const old = before.modules.find((m) => m.key === module.key);
     if (!old) {
@@ -1137,6 +1144,7 @@ export function loadSaved(storage, key, source, deviceClasses) {
       )
     ) {
       const migrated = clone(saved);
+      migrated.nativeEvents ??= clone(source.nativeEvents || []);
       for (const module of migrated.modules) {
         const original = source.modules.find((m) => m.key === module.key);
         if (!original) continue;

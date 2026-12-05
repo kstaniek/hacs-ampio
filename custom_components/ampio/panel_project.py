@@ -13,6 +13,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from .event_config import MOTION_EVENT
 from .exposure import library_configuration
 from .locations import location_changes
+from .native_event_config import (
+    NativeEventConfig,
+    compile_native_events,
+    native_event_definitions,
+)
 from .panel_environment import telemetry_matches, telemetry_slots
 from .panel_inputs import input_binding, input_events_supported
 from .panel_locations import with_locations
@@ -125,6 +130,7 @@ class DraftProject(BaseModel):
     model_config = ConfigDict(extra="ignore", strict=True)
     version: Literal[1]
     modules: list[DraftModule] = Field(max_length=256)
+    nativeEvents: list[NativeEventConfig] | None = Field(default=None, max_length=256)  # noqa: N815
 
 
 def _states(resource: dict) -> list[str]:
@@ -814,11 +820,41 @@ def _changes(source: dict, result: dict) -> list[dict]:
             ],
         }
         for field in sorted(
-            (set(source) | set(result)) - {"devices", "floors", "areas"}
+            (set(source) | set(result))
+            - {"devices", "floors", "areas", "native_events"}
         )
         if source.get(field) != result.get(field)
     ]
     changes.extend(location_changes(source, result))
+    old_events = {e["id"]: e for e in source.get("native_events", [])}
+    new_events = {e["id"]: e for e in result.get("native_events", [])}
+    for identifier in dict.fromkeys([*old_events, *new_events]):
+        before, after = old_events.get(identifier), new_events.get(identifier)
+        if before == after:
+            continue
+        changes.append(
+            {
+                "action": "added"
+                if before is None
+                else "removed"
+                if after is None
+                else "changed",
+                "can_id": None,
+                "module": "Zdarzenia Ampio",
+                "kind": "native_events",
+                "name": (after or before)["name"],
+                "id": identifier,
+                "fields": [
+                    {
+                        "field": field,
+                        "before": (before or {}).get(field),
+                        "after": (after or {}).get(field),
+                    }
+                    for field in sorted(set(before or {}) | set(after or {}))
+                    if (before or {}).get(field) != (after or {}).get(field)
+                ],
+            }
+        )
     previous_devices = {d["can_id"]: d for d in source.get("devices", [])}
     current_devices = {d["can_id"]: d for d in result.get("devices", [])}
     for can_id in dict.fromkeys([*previous_devices, *current_devices]):
@@ -955,6 +991,10 @@ def compile_project(
     if len(modules) != len(draft.modules) or set(modules) != expected:
         _invalid("Lista modułów nie odpowiada konfiguracji źródłowej. Odśwież panel.")
     result = deepcopy(source)
+    if draft.nativeEvents is not None:
+        events = compile_native_events(source, draft.nativeEvents)
+        if events or "native_events" in source:
+            result["native_events"] = events
     result["devices"] = [
         _ModuleCompiler(
             d,
@@ -989,8 +1029,9 @@ def configuration_report(source: dict, result: dict) -> dict[str, Any]:
         "summary": {
             "modules": len(result["devices"]),
             "entities": sum(
-                len(d.get(k, [])) for d in result["devices"] for k in RESOURCE_KINDS
-            ),
+                e.receive + e.send for e in native_event_definitions(result)
+            )
+            + sum(len(d.get(k, [])) for d in result["devices"] for k in RESOURCE_KINDS),
             **{
                 action: sum(c["action"] == action for c in changes)
                 for action in ("added", "removed", "changed")
