@@ -3,14 +3,19 @@
 import asyncio
 from copy import deepcopy
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from aioampio import AmpioBridge
 from aioampio.controllers.events import EventType
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.trigger import (
+    async_initialize_triggers,
+    async_validate_trigger_config,
+)
 from pytest_homeassistant.common import MockConfigEntry
 
 from .test_integration import make_entry
@@ -84,8 +89,8 @@ async def test_panel_entities_and_baselines(
         assert state.state == STATE_UNKNOWN
         assert state.attributes["device_class"] == "button"
         assert state.attributes["event_types"] == [
-            "press",
-            "release",
+            "press_start",
+            "press_end",
             "long_press",
             "double_press",
         ]
@@ -126,10 +131,10 @@ async def test_gestures_change_ha_event_state(
         assert hass.states.get(target).attributes["event_type"] == "double_press"
         assert hass.states.get(target).attributes["event_sequence"] == 5
         assert [change["event_type"] for change in changes] == [
-            "press",
-            "release",
-            "press",
-            "release",
+            "press_start",
+            "press_end",
+            "press_start",
+            "press_end",
             "double_press",
         ]
         await report(api, value=True)
@@ -141,12 +146,55 @@ async def test_gestures_change_ha_event_state(
         await report(api, value=False)
         await hass.async_block_till_done()
         released = hass.states.get(target)
-        assert released.attributes["event_type"] == "release"
+        assert released.attributes["event_type"] == "press_end"
         assert released.attributes["event_sequence"] == 8
         assert released.attributes["pressed"] is False
         api.send.assert_not_awaited()
     finally:
         unsubscribe()
+
+
+async def test_native_button_pressed_runs_once_on_release(
+    hass: HomeAssistant,
+    apis: list[AmpioBridge],
+    panel_entry: MockConfigEntry,
+) -> None:
+    """Use the released HA trigger engine, not only an event-attribute assertion."""
+    target = event_id(hass)
+    calls = []
+
+    @callback
+    def action(variables: dict, context: Context | None = None) -> None:
+        calls.append(variables)
+
+    config = await async_validate_trigger_config(
+        hass,
+        [
+            {
+                "platform": "button.pressed",
+                "target": {"entity_id": target},
+                "options": {"press_count": 1},
+            }
+        ],
+    )
+    unsub = await async_initialize_triggers(
+        hass, config, action, domain="test", name="physical press", log_cb=Mock()
+    )
+    assert unsub
+    try:
+        await report(apis[0], value=False)
+        await report(apis[0], value=True)
+        await hass.async_block_till_done()
+        assert not calls
+        await report(apis[0], value=False)
+        await hass.async_block_till_done()
+        assert len(calls) == 1
+        await report(apis[0], value=False)
+        await hass.async_block_till_done()
+        assert len(calls) == 1
+        apis[0].send.assert_not_awaited()
+    finally:
+        unsub()
 
 
 async def test_unload_removes_gesture_subscription(

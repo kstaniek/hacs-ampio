@@ -7,11 +7,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import yaml
+from homeassistant import const as ha_const
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.importlib import async_import_module
 
 from .bridge import PLATFORMS, AmpioBridge, AmpioConfigEntry
 from .config_flow import endpoint_id, gateway_id
@@ -23,13 +25,22 @@ from .const import (
     DEFAULT_PORT,
     DOMAIN,
     MAX_PORT,
+    PANEL_PATH,
     TRANSPORT_WAVESHARE,
 )
+from .panel_features import panel_enabled
+from .panel_storage import manager as panel_transactions
 from .transport import transport
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 LOGGER = logging.getLogger(__name__)
+MINIMUM_HA = (2026, 12)
+
+
+def supported_ha() -> bool:
+    """Accept the minimum release family, including its development CI build."""
+    return (ha_const.MAJOR_VERSION, ha_const.MINOR_VERSION) >= MINIMUM_HA
 
 
 if TYPE_CHECKING:
@@ -43,11 +54,41 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     Configuration through YAML is not supported at this time.
     """
+    if not supported_ha():
+        LOGGER.error("This Ampio beta requires Home Assistant 2026.12.0 or newer")
+        return False
+    await async_sync_panel(hass)
     return True
+
+
+async def async_sync_panel(hass: HomeAssistant, exclude: str | None = None) -> None:
+    """Register/remove the sidebar as opted-in entries change, keeping routes unique."""
+    enabled = panel_enabled() or any(
+        entry.entry_id != exclude and panel_enabled(entry)
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    )
+    if enabled:
+        panel = await async_import_module(hass, f"{__package__}.panel")
+        await panel.async_setup_panel(hass)
+    elif hass.data.get("ampio_panel_sidebar"):
+        frontend = await async_import_module(hass, "homeassistant.components.frontend")
+        frontend.async_remove_panel(hass, PANEL_PATH, warn_if_unknown=False)
+        hass.data["ampio_panel_sidebar"] = False
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: AmpioConfigEntry) -> None:
+    """Remove the sidebar when the last opted-in connection is removed."""
+    await async_sync_panel(hass, exclude=entry.entry_id)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: AmpioConfigEntry) -> bool:
     """Set up a bridge from config entry."""
+    if not supported_ha():
+        raise ConfigEntryError(
+            translation_domain=DOMAIN, translation_key="unsupported_ha"
+        )
+    await async_sync_panel(hass)
+    await panel_transactions(hass).recover(entry)
     if not isinstance(entry.data.get(CONF_CONFIG), dict):
         ir.async_create_issue(
             hass,
@@ -112,6 +153,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: AmpioConfigEntry) -> bo
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
 
+    await async_sync_panel(hass)
     if entry.runtime_data is None:
         return True
     return await entry.runtime_data.async_reset()

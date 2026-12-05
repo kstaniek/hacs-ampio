@@ -15,7 +15,6 @@ from homeassistant.components.light import (
 )
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import color as color_util
 
@@ -141,8 +140,9 @@ class AmpioLight(AmpioBaseEntity, LightEntity):
             for group in controller
             if resource.id in getattr(group, "members", ())
         ]
-        self._attr_entity_registry_enabled_default = all(
-            getattr(group, "members_enabled", True) for group in member_groups
+        self._attr_entity_registry_enabled_default = (
+            self._attr_entity_registry_enabled_default
+            and all(getattr(group, "members_enabled", True) for group in member_groups)
         )
         self._attr_entity_registry_visible_default = all(
             getattr(group, "members_visible", True) for group in member_groups
@@ -320,22 +320,6 @@ class AmpioMaskedLightGroup(AmpioLight):
         super().__init__(bridge, controller, resource)
         self._group_brightness = 255
         self._group_command_lock = asyncio.Lock()
-        self._suggest_area = (
-            er.async_get(bridge.hass).async_get_entity_id(
-                Platform.LIGHT, DOMAIN, resource.id
-            )
-            is None
-        )
-
-    async def async_added_to_hass(self) -> None:
-        """Suggest the group area only when its registry entry is first created."""
-        await super().async_added_to_hass()
-        if self._suggest_area and self.resource.area:
-            areas = ar.async_get(self.hass)
-            area = areas.async_get_area_by_name(self.resource.area)
-            if area is None:
-                area = areas.async_create(self.resource.area)
-            er.async_get(self.hass).async_update_entity(self.entity_id, area_id=area.id)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Apply one common level and remember it only after successful submission."""

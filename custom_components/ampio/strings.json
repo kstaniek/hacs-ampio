@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Connect to Ampio",
-        "description": "Select a transport, then configure the CAN gateway or MQTT broker and YAML URL. Changing transport displays its settings; submit those settings to validate and save.",
+        "description": "Choose a connection and how to configure modules. YAML import keeps the existing workflow; the beta panel can start empty.",
         "data": {
           "host": "Gateway or broker host",
           "port": "Port",
@@ -15,7 +15,8 @@
           "password": "MQTT password",
           "mqtt_tls": "Use TLS",
           "receive_topic": "CAN receive topic",
-          "send_topic": "CAN send topic"
+          "send_topic": "CAN send topic",
+          "configuration_method": "Module configuration"
         },
         "data_description": {
           "host": "IP address or hostname of the CAN gateway or MQTT broker.",
@@ -27,7 +28,8 @@
           "password": "Leave untouched to keep the saved password. Submit an empty value to clear it.",
           "mqtt_tls": "Verify the broker certificate using the system trust store.",
           "receive_topic": "Default: hw/in. One explicit topic without wildcards.",
-          "send_topic": "Default: hw/out. Must differ from the receive topic."
+          "send_topic": "Default: hw/out. Must differ from the receive topic.",
+          "configuration_method": "Opt into the beta panel without YAML, or import an existing configuration."
         }
       },
       "reconfigure": {
@@ -48,7 +50,7 @@
         "data_description": {
           "host": "IP address or hostname of the CAN gateway or MQTT broker.",
           "port": "TCP: 20001; MQTT: 1883; MQTT with TLS commonly uses 8883.",
-          "config_url": "URL to YAML configuration file (http(s)://...)",
+          "config_url": "For panel-managed configuration, leave blank to keep it. A new URL imports a replacement configuration.",
           "gateway_mac": "MAC from the gateway label or configuration. Allows HA discovery to recognize address changes.",
           "transport": "Waveshare TCP or the native Ampio MQTT hardware bridge.",
           "username": "Account with read/write access to the raw MQTT hardware topics.",
@@ -85,6 +87,42 @@
           "receive_topic": "Default: hw/in. One explicit topic without wildcards.",
           "send_topic": "Default: hw/out. Must differ from the receive topic."
         }
+      },
+      "setup": {
+        "title": "Set up Ampio",
+        "description": "Choose a connection and how to configure modules. The Ampio panel lets you start without a YAML file.",
+        "data": {
+          "transport": "Connection",
+          "configuration_method": "Module configuration"
+        }
+      },
+      "connection": {
+        "title": "Connect to Ampio",
+        "description": "Enter the CAN gateway or MQTT server settings. After checking the connection, continue to module configuration.",
+        "data": {
+          "host": "Gateway or broker host",
+          "port": "Port",
+          "config_url": "Config URL",
+          "gateway_mac": "Gateway MAC address (optional)",
+          "transport": "Transport",
+          "username": "MQTT username",
+          "password": "MQTT password",
+          "mqtt_tls": "Use TLS",
+          "receive_topic": "CAN receive topic",
+          "send_topic": "CAN send topic"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the CAN gateway or MQTT broker.",
+          "port": "TCP: 20001; MQTT: 1883; MQTT with TLS commonly uses 8883.",
+          "config_url": "URL to YAML configuration file (http(s)://...)",
+          "gateway_mac": "MAC from the gateway label or configuration. Allows HA discovery to recognize address changes.",
+          "transport": "Waveshare TCP or the native Ampio MQTT hardware bridge.",
+          "username": "Account with read/write access to the raw MQTT hardware topics.",
+          "password": "Leave untouched to keep the saved password. Submit an empty value to clear it.",
+          "mqtt_tls": "Verify the broker certificate using the system trust store.",
+          "receive_topic": "Default: hw/in. One explicit topic without wildcards.",
+          "send_topic": "Default: hw/out. Must differ from the receive topic."
+        }
       }
     },
     "abort": {
@@ -92,7 +130,8 @@
       "missing_entry": "Cannot find the entry to reconfigure.",
       "already_configured": "This Ampio endpoint is already configured.",
       "not_can_bridge": "The discovered service is not an Ampio CAN bridge.",
-      "invalid_discovery": "The discovered bridge has an invalid address or port."
+      "invalid_discovery": "The discovered bridge has an invalid address or port.",
+      "panel_setup_disabled": "Setup without YAML requires the experimental panel and configuration writes to be enabled."
     },
     "error": {
       "invalid_url": "URL must be http(s).",
@@ -105,7 +144,12 @@
       "invalid_mac": "Enter a valid MAC address or leave the field empty.",
       "invalid_topic": "Enter a nonempty MQTT topic without +, # or null characters.",
       "same_topic": "The send topic must differ from the receive topic.",
-      "username_required": "Enter a username for this MQTT password."
+      "username_required": "Enter a username for this MQTT password.",
+      "configuration_changed": "Configuration is being saved or has changed. Reopen this form after the save finishes.",
+      "panel_unavailable": "Discovery requires aioampio 2.9.0. Install the complete integration release or select YAML import."
+    },
+    "create_entry": {
+      "panel_setup": "The connection is ready. [Open the Ampio configuration panel]({panel_url}), discover modules, and choose the functions to expose in Home Assistant. No modules have been added yet."
     }
   },
   "entity": {
@@ -142,10 +186,10 @@
         "state_attributes": {
           "event_type": {
             "state": {
-              "press": "Press",
-              "release": "Release",
-              "long_press": "Long press",
-              "double_press": "Double press"
+              "long_press": "Long press (local)",
+              "double_press": "Double press (local)",
+              "press_start": "Press started",
+              "press_end": "Press ended"
             }
           }
         }
@@ -155,23 +199,29 @@
   "options": {
     "step": {
       "init": {
-        "title": "Module monitoring",
+        "title": "Ampio options",
         "description": "Silence makes module entities unavailable without reconnecting the gateway. Use 0 to disable a silence timeout. Optional overrides map hexadecimal CAN IDs to seconds, for example `00001879: 120`.",
         "data": {
           "module_timeout": "Module silence timeout",
-          "module_timeouts": "Per-module timeout overrides"
+          "module_timeouts": "Per-module timeout overrides",
+          "configuration_panel": "Enable configuration panel (beta)",
+          "configuration_panel_write": "Allow reviewed configuration saves from the panel"
         },
         "data_description": {
           "module_timeout": "Seconds since the last received frame; 0 disables the timeout.",
-          "module_timeouts": "Mapping of CAN IDs to timeouts in seconds. An empty mapping uses the global timeout."
+          "module_timeouts": "Mapping of CAN IDs to timeouts in seconds. An empty mapping uses the global timeout.",
+          "configuration_panel": "Optional beta feature. Adds the sidebar panel and preserves your current configuration.",
+          "configuration_panel_write": "Every save requires review and confirmation, reloads the integration, and keeps a configuration backup."
         }
       }
     },
     "error": {
-      "invalid_module_timeout": "Use configured hexadecimal CAN IDs and timeouts from 0 to 86400 seconds."
+      "invalid_module_timeout": "Use configured hexadecimal CAN IDs and timeouts from 0 to 86400 seconds.",
+      "panel_required": "Enable the configuration panel before allowing its configuration saves."
     },
     "abort": {
-      "traffic_not_supported": "Module monitoring requires an aioampio version with per-module traffic metrics."
+      "traffic_not_supported": "Module monitoring requires an aioampio version with per-module traffic metrics.",
+      "configuration_busy": "Ampio configuration is being saved. Try again after the save finishes."
     }
   },
   "exceptions": {
@@ -195,6 +245,9 @@
     },
     "invalid_climate_preset": {
       "message": "Unsupported Ampio climate preset."
+    },
+    "unsupported_ha": {
+      "message": "This Ampio beta requires Home Assistant 2026.12.0 or newer."
     }
   },
   "issues": {
@@ -216,6 +269,12 @@
       "options": {
         "waveshare": "Waveshare (TCP)",
         "mqtt": "Ampio (MQTT)"
+      }
+    },
+    "configuration_method": {
+      "options": {
+        "panel": "Ampio panel (beta) — no YAML file",
+        "yaml": "Import configuration from YAML"
       }
     }
   }

@@ -9,6 +9,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN
+from .locations import resolved_area_name
 
 if TYPE_CHECKING:
     from aioampio import AmpioBridge
@@ -39,7 +40,7 @@ async def async_setup_devices(bridge: AmpioBridge) -> None:
             "sw_version": str(ampio_resource.sw_version),
             "hw_version": str(ampio_resource.pcb),
             "serial_number": f"{ampio_resource.can_id:08X}",
-            "suggested_area": ampio_resource.area,
+            "suggested_area": resolved_area_name(hass, entry, ampio_resource.area),
         }
 
         return dev_reg.async_get_or_create(

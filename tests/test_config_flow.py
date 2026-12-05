@@ -1,5 +1,7 @@
 """Exercise manual, discovered, and reconfigured endpoints through HA flows."""
 
+import asyncio
+from copy import deepcopy
 from ipaddress import ip_address
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -17,9 +19,57 @@ from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.ampio.const import CONF_ENTITY_NAMES_MIGRATED
+from custom_components.ampio.panel_storage import manager as panel_transactions
 
 from .conftest import CONFIG
 from .test_integration import make_entry, setup_entry
+
+
+@pytest.mark.parametrize("new_url", [False, True])
+async def test_reconfigure_retains_panel_configuration_unless_url_changes(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    *,
+    new_url: bool,
+) -> None:
+    """Changing the broker must not silently overwrite locally managed metadata."""
+    entry = make_entry()
+    local = deepcopy(CONFIG)
+    local["devices"][0]["name"] = "Panel configuration"
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        entry,
+        data={
+            **entry.data,
+            "ampio_config": local,
+            "configuration_source": "panel",
+            "panel_transaction": "tx",
+        },
+    )
+    url = (
+        "https://example.invalid/replacement.yaml"
+        if new_url
+        else entry.data["config_url"]
+    )
+    if new_url:
+        aioclient_mock.get(url, text=yaml.safe_dump(CONFIG))
+    result = await entry.start_reconfigure_flow(hass)
+    with patch(
+        "custom_components.ampio.async_setup_entry", new=AsyncMock(return_value=True)
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {**INPUT, "config_url": url, "host": "192.0.2.2"}
+        )
+        await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["ampio_config"] == (CONFIG if new_url else local)
+    if new_url:
+        assert "configuration_source" not in entry.data
+        assert "panel_transaction" not in entry.data
+    else:
+        assert entry.data["configuration_source"] == "panel"
+        assert aioclient_mock.call_count == 0
+
 
 INPUT = {
     "transport": "waveshare",
@@ -28,6 +78,45 @@ INPUT = {
     "gateway_mac": "",
     "config_url": "https://example.invalid/config.yaml",
 }
+
+
+@pytest.mark.parametrize("during_validation", [False, True])
+async def test_reconfigure_cannot_overwrite_concurrent_panel_change(
+    hass: HomeAssistant,
+    apis: list,
+    aioclient_mock: AiohttpClientMocker,
+    *,
+    during_validation: bool,
+) -> None:
+    """Reject both an active transaction and an entry changed during validation."""
+    entry = await setup_entry(hass)
+    before = deepcopy(dict(entry.data))
+    aioclient_mock.get(INPUT["config_url"], text=yaml.safe_dump(CONFIG))
+    tx = panel_transactions(hass)
+    lock = tx.locks.setdefault(entry.entry_id, asyncio.Lock())
+    if not during_validation:
+        await lock.acquire()
+
+    async def validate(*_args: Any) -> dict:
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, "configuration_source": "panel"}
+        )
+        return {}
+
+    result = await entry.start_reconfigure_flow(hass)
+    try:
+        with patch(
+            "custom_components.ampio.config_flow.AmpioFlowHandler._async_validate_config",
+            side_effect=validate,
+        ):
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {**INPUT, "host": "192.0.2.2"}
+            )
+    finally:
+        if lock.locked():
+            lock.release()
+    assert result["errors"] == {"base": "configuration_changed"}
+    assert entry.data["host"] == before["host"]
 
 
 def discovery(**overrides: Any) -> ZeroconfServiceInfo:

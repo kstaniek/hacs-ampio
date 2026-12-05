@@ -9,11 +9,13 @@ from can import CanError
 from homeassistant.const import Platform
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN
+from .locations import resolved_area_name
 from .utils import entity_area, entity_object_id
 
 if TYPE_CHECKING:
@@ -61,8 +63,22 @@ class AmpioBaseEntity(Entity):
             "panel_light": Platform.LIGHT,
             "panel_buzzer": Platform.SIREN,
         }.get(resource.type.value, resource.type.value)
+        self._attr_entity_registry_enabled_default = bridge.exposure.get(
+            f"{domain}|{resource.id}", True
+        )
+        self._suggest_area = (
+            er.async_get(bridge.hass).async_get_entity_id(domain, DOMAIN, resource.id)
+            is None
+        )
+        self._configured_area = resolved_area_name(
+            bridge.hass, bridge.config_entry, entity_area(resource.area)
+        )
         # Suggest a complete ID so HA does not prefix the owning module's name.
-        area = entity_area(resource.area, self.device.area if self.device else None)
+        area = resolved_area_name(
+            bridge.hass,
+            bridge.config_entry,
+            entity_area(resource.area, self.device.area if self.device else None),
+        )
         self.entity_id = (
             f"{domain}.{entity_object_id(resource.name, resource.id, area)}"
         )
@@ -102,6 +118,12 @@ class AmpioBaseEntity(Entity):
                 (EventType.RESOURCE_UPDATED, EventType.RESOURCE_DELETED),
             )
         )
+        if self._suggest_area and self._configured_area:
+            areas = ar.async_get(self.hass)
+            area = areas.async_get_area_by_name(self._configured_area)
+            if area is None:
+                area = areas.async_create(self._configured_area)
+            er.async_get(self.hass).async_update_entity(self.entity_id, area_id=area.id)
 
     @callback
     def on_update(self) -> None:

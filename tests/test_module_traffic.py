@@ -262,7 +262,12 @@ async def test_options_normalize_overrides_and_reload_once(
     )
     await hass.async_block_till_done()
     assert result["type"] == FlowResultType.CREATE_ENTRY
-    assert entry.options == {"module_timeout": 120, "module_timeouts": {"00000123": 0}}
+    expected_options = {"module_timeout": 120, "module_timeouts": {"00000123": 0}}
+    if "configuration_panel" in entry.options:
+        expected_options.update(
+            configuration_panel=False, configuration_panel_write=False
+        )
+    assert entry.options == expected_options
     assert entry.data == original_config
     assert len(apis) == 2
     monitor = entry.runtime_data.traffic

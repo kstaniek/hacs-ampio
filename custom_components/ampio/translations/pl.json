@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Połącz z Ampio",
-        "description": "Wybierz transport, a następnie skonfiguruj bramkę CAN lub broker MQTT i adres URL pliku YAML. Zmiana transportu wyświetli odpowiednie pola; zatwierdź je ponownie, aby sprawdzić i zapisać ustawienia.",
+        "description": "Wybierz połączenie i sposób konfiguracji modułów. Import YAML zachowuje dotychczasową ścieżkę; panel beta pozwala zacząć od pustej konfiguracji.",
         "data": {
           "host": "Adres bramki lub brokera",
           "port": "Port",
@@ -14,7 +14,8 @@
           "password": "Hasło MQTT",
           "mqtt_tls": "Użyj TLS",
           "receive_topic": "Temat odbioru CAN",
-          "send_topic": "Temat wysyłania CAN"
+          "send_topic": "Temat wysyłania CAN",
+          "configuration_method": "Konfiguracja modułów"
         },
         "data_description": {
           "host": "Adres IP lub nazwa hosta bramki CAN albo brokera MQTT.",
@@ -26,7 +27,8 @@
           "password": "Pomiń pole, aby zachować zapisane hasło. Pusta wartość usuwa hasło.",
           "mqtt_tls": "Weryfikuje certyfikat brokera za pomocą systemowego magazynu certyfikatów.",
           "receive_topic": "Domyślnie hw/in. Jeden temat bez symboli wieloznacznych.",
-          "send_topic": "Domyślnie hw/out. Musi różnić się od tematu odbioru."
+          "send_topic": "Domyślnie hw/out. Musi różnić się od tematu odbioru.",
+          "configuration_method": "Panel beta bez YAML albo import istniejącej konfiguracji."
         }
       },
       "reconfigure": {
@@ -47,7 +49,7 @@
         "data_description": {
           "host": "Adres IP lub nazwa hosta bramki CAN albo brokera MQTT.",
           "port": "TCP: 20001; MQTT: 1883; MQTT z TLS zwykle 8883.",
-          "config_url": "Adres URL pliku konfiguracji YAML (http(s)://...)",
+          "config_url": "Dla konfiguracji z panelu: pozostaw puste, aby ją zachować. Nowy adres URL importuje konfigurację zastępującą obecną.",
           "gateway_mac": "Adres MAC z etykiety lub konfiguracji bramki. Pozwala rozpoznać bramkę po zmianie adresu IP.",
           "transport": "Waveshare TCP lub natywny mostek sprzętowy MQTT Ampio.",
           "username": "Konto z prawem odczytu i zapisu surowych tematów sprzętowych MQTT.",
@@ -84,6 +86,42 @@
         },
         "title": "Wykryto mostek Ampio CAN",
         "description": "Połącz z {name}. Potwierdź adres i port oraz podaj adres URL konfiguracji YAML."
+      },
+      "setup": {
+        "title": "Konfiguracja Ampio",
+        "description": "Wybierz połączenie i sposób konfiguracji modułów. Panel Ampio pozwala zacząć bez pliku YAML.",
+        "data": {
+          "transport": "Połączenie",
+          "configuration_method": "Konfiguracja modułów"
+        }
+      },
+      "connection": {
+        "title": "Połącz z Ampio",
+        "description": "Podaj parametry bramki CAN lub serwera MQTT. Po sprawdzeniu połączenia możesz przejść do konfiguracji modułów.",
+        "data": {
+          "host": "Adres bramki lub brokera",
+          "port": "Port",
+          "config_url": "Adres URL konfiguracji",
+          "gateway_mac": "Adres MAC bramki (opcjonalnie)",
+          "transport": "Transport",
+          "username": "Użytkownik MQTT",
+          "password": "Hasło MQTT",
+          "mqtt_tls": "Użyj TLS",
+          "receive_topic": "Temat odbioru CAN",
+          "send_topic": "Temat wysyłania CAN"
+        },
+        "data_description": {
+          "host": "Adres IP lub nazwa hosta bramki CAN albo brokera MQTT.",
+          "port": "TCP: 20001; MQTT: 1883; MQTT z TLS zwykle 8883.",
+          "config_url": "Adres URL pliku konfiguracji YAML (http(s)://...)",
+          "gateway_mac": "Adres MAC z etykiety lub konfiguracji bramki. Pozwala rozpoznać bramkę po zmianie adresu IP.",
+          "transport": "Waveshare TCP lub natywny mostek sprzętowy MQTT Ampio.",
+          "username": "Konto z prawem odczytu i zapisu surowych tematów sprzętowych MQTT.",
+          "password": "Pomiń pole, aby zachować zapisane hasło. Pusta wartość usuwa hasło.",
+          "mqtt_tls": "Weryfikuje certyfikat brokera za pomocą systemowego magazynu certyfikatów.",
+          "receive_topic": "Domyślnie hw/in. Jeden temat bez symboli wieloznacznych.",
+          "send_topic": "Domyślnie hw/out. Musi różnić się od tematu odbioru."
+        }
       }
     },
     "abort": {
@@ -91,7 +129,8 @@
       "missing_entry": "Nie znaleziono wpisu do przekonfigurowania.",
       "already_configured": "Ten punkt połączenia Ampio jest już skonfigurowany.",
       "not_can_bridge": "Wykryta usługa nie jest mostkiem Ampio CAN.",
-      "invalid_discovery": "Wykryty mostek ma nieprawidłowy adres lub port."
+      "invalid_discovery": "Wykryty mostek ma nieprawidłowy adres lub port.",
+      "panel_setup_disabled": "Tworzenie konfiguracji bez YAML jest dostępne tylko po włączeniu eksperymentalnego panelu i zapisu."
     },
     "error": {
       "invalid_url": "Adres URL musi używać protokołu http(s).",
@@ -104,9 +143,14 @@
       "invalid_mac": "Podaj prawidłowy adres MAC lub pozostaw pole puste.",
       "invalid_topic": "Podaj niepusty temat MQTT bez symboli +, # i znaków null.",
       "same_topic": "Temat wysyłania musi różnić się od tematu odbioru.",
-      "username_required": "Podaj użytkownika dla tego hasła MQTT."
+      "username_required": "Podaj użytkownika dla tego hasła MQTT.",
+      "configuration_changed": "Trwa zapis konfiguracji lub konfiguracja HA zmieniła się. Otwórz formularz ponownie po zakończeniu zapisu.",
+      "panel_unavailable": "Discovery wymaga biblioteki aioampio 2.9.0. Zainstaluj kompletne wydanie integracji lub wybierz import YAML."
     },
-    "flow_title": "{name}"
+    "flow_title": "{name}",
+    "create_entry": {
+      "panel_setup": "Połączenie jest gotowe. [Otwórz panel konfiguracji Ampio]({panel_url}), wyszukaj moduły i wybierz funkcje do udostępnienia w Home Assistant. Moduły nie zostały jeszcze dodane."
+    }
   },
   "entity": {
     "sensor": {
@@ -142,10 +186,10 @@
         "state_attributes": {
           "event_type": {
             "state": {
-              "press": "Naciśnięcie",
-              "release": "Zwolnienie",
-              "long_press": "Długie naciśnięcie",
-              "double_press": "Podwójne naciśnięcie"
+              "long_press": "Długie naciśnięcie (lokalne)",
+              "double_press": "Podwójne naciśnięcie (lokalne)",
+              "press_start": "Naciśnięcie",
+              "press_end": "Zwolnienie"
             }
           }
         }
@@ -155,23 +199,29 @@
   "options": {
     "step": {
       "init": {
-        "title": "Monitorowanie modułów",
+        "title": "Opcje Ampio",
         "description": "Brak ramek oznacza niedostępność modułu i nie powoduje ponownego połączenia z bramką. Wartość 0 wyłącza limit. Opcjonalne wyjątki: identyfikator CAN w zapisie szesnastkowym → sekundy, np. `00001879: 120`.",
         "data": {
           "module_timeout": "Limit braku ramek",
-          "module_timeouts": "Limity poszczególnych modułów"
+          "module_timeouts": "Limity poszczególnych modułów",
+          "configuration_panel": "Włącz panel konfiguracji (beta)",
+          "configuration_panel_write": "Zezwól na zatwierdzane zapisy z panelu"
         },
         "data_description": {
           "module_timeout": "Sekundy od ostatniej odebranej ramki; 0 wyłącza limit.",
-          "module_timeouts": "Mapa identyfikatorów CAN i limitów w sekundach. Pusta mapa używa limitu domyślnego."
+          "module_timeouts": "Mapa identyfikatorów CAN i limitów w sekundach. Pusta mapa używa limitu domyślnego.",
+          "configuration_panel": "Funkcja opcjonalna, nadal w testach. Panel pojawi się w menu bocznym; istniejąca konfiguracja pozostanie zachowana.",
+          "configuration_panel_write": "Każdy zapis wymaga podglądu i potwierdzenia. HA przeładuje integrację i zachowa kopię konfiguracji."
         }
       }
     },
     "error": {
-      "invalid_module_timeout": "Użyj znanych identyfikatorów CAN i limitów od 0 do 86400 sekund."
+      "invalid_module_timeout": "Użyj znanych identyfikatorów CAN i limitów od 0 do 86400 sekund.",
+      "panel_required": "Najpierw włącz panel konfiguracji, aby zezwolić na jego zapisy."
     },
     "abort": {
-      "traffic_not_supported": "Monitorowanie wymaga wersji aioampio obsługującej statystyki modułów."
+      "traffic_not_supported": "Monitorowanie wymaga wersji aioampio obsługującej statystyki modułów.",
+      "configuration_busy": "Trwa zapis konfiguracji Ampio. Spróbuj ponownie po jego zakończeniu."
     }
   },
   "exceptions": {
@@ -195,6 +245,9 @@
     },
     "invalid_climate_preset": {
       "message": "Nieobsługiwany tryb pracy ogrzewania Ampio."
+    },
+    "unsupported_ha": {
+      "message": "Ta wersja beta Ampio wymaga Home Assistant 2026.12.0 lub nowszego."
     }
   },
   "issues": {
@@ -216,6 +269,12 @@
       "options": {
         "waveshare": "Waveshare (TCP)",
         "mqtt": "Ampio (MQTT)"
+      }
+    },
+    "configuration_method": {
+      "options": {
+        "panel": "Panel Ampio (beta) — bez pliku YAML",
+        "yaml": "Import konfiguracji z YAML"
       }
     }
   }
