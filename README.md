@@ -130,6 +130,7 @@ as a whole so removed files do not remain. Manual installs need manual updates.
 ## Help and documentation
 
 - [Advanced controls, YAML examples, and diagnostics](docs/advanced-usage.md)
+- [RDN and legacy METEO development profiles](docs/rdn-meteo-support.md)
 - [Configuration panel details and limitations](docs/panel-prototype.md)
 - [Changes in this release](CHANGELOG.md)
 - [Development and testing](TESTING.md)

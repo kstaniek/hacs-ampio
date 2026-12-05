@@ -1,4 +1,4 @@
-import { touchFieldCounts } from "./touch-panel.mjs?v=32";
+import { touchFieldCounts } from "./touch-panel.mjs?v=41";
 
 export const inputModes = {
   binary_sensor: "Czujnik binarny",
@@ -6,6 +6,7 @@ export const inputModes = {
 };
 
 export function inputBinding(model, kind, raw) {
+  if ([34, 38].includes(model)) return null;
   if (!["binary_sensors", "touch_buttons"].includes(kind)) return null;
   const states = Array.isArray(raw) ? raw : [raw];
   if (states.length !== 1 || typeof states[0] !== "string") return null;

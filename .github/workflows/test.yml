@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         ha: ["2026.12.0", "dev"]
-        aioampio: ["1.0.2", "2.0.2", "2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0"]
+        aioampio: ["1.0.2", "2.0.2", "2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0"]
     steps:
       - name: Check out integration
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -68,29 +68,34 @@ jobs:
               from aioampio.controllers.climates import ClimatesController
               assert {"members_enabled", "members_visible"} <= Light.__dataclass_fields__.keys()
               assert callable(getattr(ClimatesController, "supports_control", None))
-          if expected in ("2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0"):
+          if expected in ("2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0"):
               from aioampio.models.config import DeviceType, TOUCH_PANEL_INPUT_COUNTS
               from aioampio.models.touch_button import TouchButtonEvent
               assert TOUCH_PANEL_INPUT_COUNTS[DeviceType.MDOT4] == 4
               assert hasattr(AmpioBridge, "touch_buttons")
               assert {event.value for event in TouchButtonEvent} == {"press", "release", "long_press", "double_press"}
-          if expected in ("2.6.0", "2.7.0", "2.8.0", "2.9.0"):
+          if expected in ("2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0"):
               assert hasattr(AmpioBridge, "panel_lights")
               assert hasattr(AmpioBridge, "panel_buzzers")
-          if expected in ("2.8.0", "2.9.0"):
+          if expected in ("2.8.0", "2.9.0", "2.10.0"):
               from aioampio import MqttBus, validate_mqtt_topic
               assert callable(validate_mqtt_topic)
               assert MqttBus.__module__ == "aioampio.mqtt"
-          if expected in ("2.7.0", "2.8.0", "2.9.0"):
+          if expected in ("2.7.0", "2.8.0", "2.9.0", "2.10.0"):
               assert DeviceType.MDOT15.value == 27
               assert TOUCH_PANEL_INPUT_COUNTS[DeviceType.MDOT15] == 15
               for name, model, fields in (("MDOT2", 33, 2), ("MDOT6", 32, 6), ("MDOT9", 11, 9)):
                   panel = getattr(DeviceType, name)
                   assert panel.value == model
                   assert TOUCH_PANEL_INPUT_COUNTS[panel] == fields
-          if expected == "2.9.0":
+          if expected in ("2.9.0", "2.10.0"):
               assert callable(getattr(aioampio, "DiscoveryScanner", None))
               assert hasattr(aioampio, "DiscoveryOptions")
+          if expected == "2.10.0":
+              from aioampio.models.config import DeviceType, SensorCfg
+              assert DeviceType.MRDN5.value == 38
+              assert DeviceType.MMETEO.value == 34
+              assert "multiplier" in SensorCfg.model_fields
           PYTHON
       - name: Run integration tests
         run: python -m pytest -q

@@ -16,7 +16,7 @@ def input_events_supported() -> bool:
 
 def input_binding(model: int, kind: str, resource: dict) -> str | None:
     """Never interpret outputs, flags, or compound bindings as a button."""
-    if kind not in ("binary_sensors", "touch_buttons"):
+    if model in (34, 38) or kind not in ("binary_sensors", "touch_buttons"):
         return None
     states = resource.get("states", [])
     states = [states] if isinstance(states, str) else states

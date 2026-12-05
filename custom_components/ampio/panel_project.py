@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .event_config import MOTION_EVENT
 from .exposure import library_configuration
 from .locations import location_changes
+from .panel_environment import telemetry_matches, telemetry_slots
 from .panel_inputs import input_binding, input_events_supported
 from .panel_locations import with_locations
 from .panel_specialized import (
@@ -383,6 +384,9 @@ class _ModuleCompiler:
         self._store(row, target_kind, source, target)
 
     def _row(self, row: DraftResource) -> None:  # noqa: PLR0911, PLR0912 - Distinct resource profiles.
+        if row.key.startswith("telemetry/"):
+            self._telemetry(row)
+            return
         panel_slot = re.fullmatch(r"(touch|symbol|status|buzzer)-(\d+)", row.key)
         if panel_slot:
             self._touch_slot(row, panel_slot[1], int(panel_slot[2]))
@@ -456,6 +460,32 @@ class _ModuleCompiler:
             self._motor(row, number, source)
             return
         self._store(row, kind, source, _metadata(source, row, kind))
+
+    def _telemetry(self, row: DraftResource) -> None:
+        slot = telemetry_slots(self.source).get(row.key.removeprefix("telemetry/"))
+        if slot is None:
+            _invalid("Ten moduł nie obsługuje wybranego pomiaru lub statusu.")
+        kind, template = slot
+        role = "sensor" if kind == "sensors" else "binary_sensor"
+        if row.sourceKind != kind or row.role != role:
+            _invalid("Pomiar i status diagnostyczny muszą pozostać tylko do odczytu.")
+        source = self._find(kind, row.nativeId) if row.nativeId else None
+        if source is not None:
+            if not telemetry_matches(source, template):
+                _invalid("Zachowaj istniejące mapowanie i skalowanie pomiaru.")
+            target = source
+        else:
+            if not row.enabled:
+                return
+            if any(
+                set(_states(resource)) & set(template["states"])
+                for resource in self.resources.values()
+            ):
+                _invalid("Kanał jest już używany przez istniejącą konfigurację.")
+            target = deepcopy(template)
+            number = int(row.key.rsplit("-", 1)[1])
+            target["id"] = self._allocate(template["id"].rstrip("0123456789"), number)
+        self._store(row, kind, source, _metadata(target, row, kind))
 
     def _input_mode(self, row: DraftResource, kind: str, source: dict) -> None:
         binding = input_binding(self.model, kind, source)

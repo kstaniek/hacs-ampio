@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 PANEL_KEY = "ampio_panel_preview"
 SIDEBAR_KEY = "ampio_panel_sidebar"
 STATIC_PATH = "/ampio-panel-preview"
-ASSET_VERSION = 32
+ASSET_VERSION = 41
 BRAND_PATH = "/ampio-panel-brand"
 MAX_PROJECT_BYTES = 2_000_000
 RESOURCE_KINDS = (
@@ -74,6 +74,7 @@ RESOURCE_FIELDS = {
     "area",
     "states",
     "device_class",
+    "multiplier",
     "min_temperature",
     "max_temperature",
     "on",

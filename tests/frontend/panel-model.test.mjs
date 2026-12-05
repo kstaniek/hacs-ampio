@@ -2629,3 +2629,78 @@ test("invalid motion companion edits are atomic and qualified IDs are normalized
   row.nativeId = "00001ECC_MOTION1";
   assert.equal(motionCompanion(module, row).nativeId, "motion_event_motion1");
 });
+
+test("RDN telemetry has seven voltages and nine status slots without button gestures", () => {
+  const project = buildProject({
+    devices: [{ can_id: 6881, model: 38, pcb: 2, name: "RDN" }],
+  });
+  const module = project.modules[0];
+  assert.equal(module.modelName, "M-RDN-5");
+  assert.equal(module.rows.length, 16);
+  assert.ok(module.rows.every((r) => !r.enabled && !r.inputMode));
+  assert.deepEqual(
+    serverSections(module).map((s) => [s.title, s.rows.length]),
+    [
+      ["Napięcia", 7],
+      ["Diagnostyka zasilania", 9],
+    ],
+  );
+  updateRows(module, [module.rows[0].key, module.rows[7].key], {
+    enabled: true,
+    area: "Garage",
+  });
+  assert.equal(module.rows.filter((r) => r.enabled).length, 2);
+  assert.equal(entityIdCandidates(project).filter((r) => r.enabled).length, 2);
+});
+test("telemetry keeps custom scales intact and preserves disabled native rows", () => {
+  const configuration = {
+    devices: [
+      {
+        can_id: 6881,
+        model: 38,
+        pcb: 2,
+        name: "RDN",
+        sensors: [
+          { id: "raw1", name: "Raw", states: ["s16b.1"] },
+          {
+            id: "psu2",
+            name: "PSU",
+            states: ["s16b.7"],
+            multiplier: 0.1,
+            device_class: "voltage",
+            ha_enabled: false,
+          },
+        ],
+      },
+    ],
+  };
+  const module = buildProject(configuration).modules[0];
+  assert.ok(!module.rows.some((r) => r.key === "telemetry/voltage-1"));
+  assert.equal(module.rows.find((r) => r.nativeId === "raw1").name, "Raw");
+  const psu = module.rows.find((r) => r.key === "telemetry/voltage-7");
+  assert.equal(psu.nativeId, "psu2");
+  assert.equal(psu.enabled, false);
+  assert.equal(
+    buildProject({
+      devices: [{ can_id: 6881, model: 38, pcb: 99, name: "Unknown" }],
+    }).modules[0].rows.length,
+    0,
+  );
+});
+test("legacy METEO shows three measurements and DLL-mapped rain with class editing", () => {
+  const module = buildProject({
+    devices: [{ can_id: 8929, model: 34, pcb: 1, name: "Weather" }],
+  }).modules[0];
+  assert.equal(module.modelName, "M-METEO");
+  assert.deepEqual(
+    module.rows.map((r) => r.deviceClass),
+    ["temperature", "illuminance", "wind_speed", "moisture"],
+  );
+  assert.equal(serverSections(module)[0].title, "Pomiary pogodowe");
+  assert.equal(serverSections(module)[1].rows[0].name, "Deszcz");
+  assert.equal(module.rows[3].role, "binary_sensor");
+  assert.equal(module.rows[3].enabled, false);
+  updateRows(module, [module.rows[2].key], { enabled: true, name: "Wind" });
+  assert.equal(module.rows[2].name, "Wind");
+  assert.equal(module.rows[2].enabled, true);
+});
