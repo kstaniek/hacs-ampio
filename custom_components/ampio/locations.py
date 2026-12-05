@@ -30,6 +30,7 @@ def configured_areas(configuration: dict) -> list[tuple[dict, str | None]]:
 
 def area_resources(configuration: dict) -> Iterator[dict]:
     """Yield modules and their directly configured resources, never routing members."""
+    yield from configuration.get("native_events", [])
     for device in configuration.get("devices", []):
         yield device
         for value in device.values():

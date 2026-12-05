@@ -32,6 +32,7 @@ from .const import (
     PANEL_PATH,
 )
 from .locations import area_aliases, location_snapshot, resolved_area_name
+from .native_event_config import native_event_definitions
 from .panel_discovery import DiscoveryError
 from .panel_discovery import manager as discovery_manager
 from .panel_files import MAX_FILE_BYTES, import_configuration
@@ -48,7 +49,7 @@ if TYPE_CHECKING:
 PANEL_KEY = "ampio_panel_preview"
 SIDEBAR_KEY = "ampio_panel_sidebar"
 STATIC_PATH = "/ampio-panel-preview"
-ASSET_VERSION = 41
+ASSET_VERSION = 43
 BRAND_PATH = "/ampio-panel-brand"
 MAX_PROJECT_BYTES = 2_000_000
 RESOURCE_KINDS = (
@@ -146,7 +147,12 @@ def panel_configuration(configuration: dict) -> dict:
                 for resource in source.get(kind, [])
             ]
         devices.append(device)
-    return {"devices": devices}
+    result = {"devices": devices}
+    if "native_events" in configuration:
+        result["native_events"] = [
+            event.model_dump() for event in native_event_definitions(configuration)
+        ]
+    return result
 
 
 def source_revision(configuration: dict) -> str:

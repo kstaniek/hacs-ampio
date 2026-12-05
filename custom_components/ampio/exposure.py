@@ -9,6 +9,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
 from .event_config import motion_events, strip_event_metadata, validate_event_identities
+from .native_event_config import native_event_definitions, native_event_exposure
 from .utils import qualified_resource_id as resource_id
 
 if TYPE_CHECKING:
@@ -35,7 +36,9 @@ RESOURCE_DOMAINS = {
 
 def library_configuration(configuration: dict) -> dict:
     """Strip the HA exposure flag; leave protocol validation to aioampio."""
+    native_event_definitions(configuration)
     result = deepcopy(configuration)
+    result.pop("native_events", None)
     modules = result.get("devices", [])
     if not isinstance(modules, list):
         return result
@@ -66,7 +69,7 @@ def library_configuration(configuration: dict) -> dict:
     return result
 
 
-def exposure_defaults(configuration: dict) -> dict[str, bool]:
+def exposure_defaults(configuration: dict, entry_id: str = "") -> dict[str, bool]:
     """Keep disabled definitions available for editing and native group membership."""
     result = {}
     for module in configuration.get("devices", []):
@@ -81,6 +84,7 @@ def exposure_defaults(configuration: dict) -> dict[str, bool]:
                     resource.get("ha_enabled", True)
                 )
     result.update({f"event|{uid}": True for uid, _, _ in motion_events(configuration)})
+    result.update(native_event_exposure(configuration, entry_id))
     return result
 
 
@@ -88,7 +92,7 @@ def sync_exposure(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, bool]:
     """Apply changed HA defaults, preserving native USER disables and later choices."""
     previous = entry.data.get(CONF_EXPOSURE_DEFAULTS, {})
     current = dict.fromkeys(previous, False) | exposure_defaults(
-        entry.data["ampio_config"]
+        entry.data["ampio_config"], entry.entry_id
     )
     registry = er.async_get(hass)
     for key, enabled in current.items():

@@ -248,6 +248,12 @@
     },
     "unsupported_ha": {
       "message": "Ta wersja beta Ampio wymaga Home Assistant 2026.12.0 lub nowszego."
+    },
+    "native_event_connection": {
+      "message": "Wybierz jedno uruchomione połączenie Ampio w polu Połączenie Ampio (entry_id)."
+    },
+    "native_events_unsupported": {
+      "message": "Zdarzenia Ampio wymagają biblioteki aioampio 2.11.0 lub nowszej."
     }
   },
   "issues": {
@@ -275,6 +281,30 @@
       "options": {
         "panel": "Panel Ampio (beta) — bez pliku YAML",
         "yaml": "Import konfiguracji z YAML"
+      }
+    }
+  },
+  "services": {
+    "send_event": {
+      "name": "Wyślij zdarzenie Ampio",
+      "description": "Wyślij klasyczne zdarzenie lub zdarzenie Ampio 2.0 z wartością do magistrali CAN.",
+      "fields": {
+        "entry_id": {
+          "name": "Połączenie Ampio",
+          "description": "Wybierz połączenie. Opcjonalne, jeśli działa tylko jedno."
+        },
+        "event_number": {
+          "name": "Numer zdarzenia",
+          "description": "Numer zdarzenia Ampio od 0 do 65535."
+        },
+        "value": {
+          "name": "Wartość Ampio 2.0",
+          "description": "Wartość od 0 do 255. Pozostaw puste, aby wysłać klasyczne zdarzenie impulsowe."
+        },
+        "source_can_id": {
+          "name": "CAN ID nadawcy",
+          "description": "Zaawansowane: 29-bitowy identyfikator nadawcy zapisany dziesiętnie. Domyślnie 251658240 (0x0F000000)."
+        }
       }
     }
   }

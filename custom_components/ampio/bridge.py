@@ -23,6 +23,7 @@ from .device import async_setup_devices
 from .exposure import library_configuration, sync_exposure
 from .locations import async_bind_locations
 from .migration import async_migrate_entity_names, async_migrate_text_entities
+from .native_events import async_subscribe_native_events
 from .traffic import ModuleTrafficMonitor
 from .transport import connection_description, connection_kwargs
 from .utils import entity_area, entity_object_id
@@ -37,6 +38,7 @@ PLATFORMS = [
     Platform.VALVE,
     Platform.CLIMATE,
     Platform.EVENT,
+    Platform.BUTTON,
     Platform.SIREN,
 ]
 
@@ -147,6 +149,7 @@ class AmpioBridge:
 
         # Older stable aioampio releases do not expose module traffic yet.
         self._start_traffic_monitor()
+        async_subscribe_native_events(self)
         await async_setup_devices(self)
         async_migrate_entity_names(self)
         async_migrate_text_entities(

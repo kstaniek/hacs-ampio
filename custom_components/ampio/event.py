@@ -18,6 +18,9 @@ from .const import DOMAIN
 from .entity import AmpioBaseEntity
 from .event_config import motion_events
 from .locations import resolved_area_name
+from .native_event_config import native_event_definitions
+from .native_event_entity import NativeEventEntity
+from .native_events import event_data
 from .utils import entity_area, entity_object_id, qualified_resource_id
 
 if TYPE_CHECKING:
@@ -26,6 +29,7 @@ if TYPE_CHECKING:
     from aioampio.controllers.touch_buttons import TouchButtonsController
     from aioampio.models.binary_sensor import BinarySensor
     from aioampio.models.touch_button import TouchButton
+    from aioampio.native_events import NativeEvent
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .bridge import AmpioBridge, AmpioConfigEntry
@@ -38,6 +42,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up touch events when the installed library supports physical inputs."""
     bridge = config_entry.runtime_data
+    if getattr(bridge.api, "native_events", None) is not None:
+        async_add_entities(
+            AmpioNativeEvent(bridge, definition, "event")
+            for definition in native_event_definitions(bridge.ampio_config)
+        )
     for uid, module, raw in motion_events(bridge.ampio_config):
         source_id = qualified_resource_id(raw["id"], module["can_id"])
         resource = next(
@@ -206,3 +215,26 @@ class AmpioMotionEvent(AmpioBaseEntity, EventEntity):
         if previous is False and state is True:
             self._sequence += 1
             self._trigger_event("motion_detected", {"event_sequence": self._sequence})
+
+
+class AmpioNativeEvent(NativeEventEntity, EventEntity):
+    """One named receiver; every matching live occurrence has its own timestamp."""
+
+    entity_description = EventEntityDescription(
+        key="ampio_native_event", has_entity_name=False, event_types=["received"]
+    )
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe without replay and automatically remove the subscription."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self.bridge.api.native_events.subscribe(self._received))
+
+    @callback
+    def _received(self, event: NativeEvent) -> None:
+        if (
+            event.number != self.definition.number
+            or event.protocol != self.definition.format
+        ):
+            return
+        self._trigger_event("received", event_data(event))
+        self.async_write_ha_state()

@@ -248,6 +248,12 @@
     },
     "unsupported_ha": {
       "message": "This Ampio beta requires Home Assistant 2026.12.0 or newer."
+    },
+    "native_event_connection": {
+      "message": "Select exactly one loaded Ampio connection using entry_id."
+    },
+    "native_events_unsupported": {
+      "message": "Native Ampio events require aioampio 2.11.0 or newer."
     }
   },
   "issues": {
@@ -275,6 +281,30 @@
       "options": {
         "panel": "Ampio panel (beta) — no YAML file",
         "yaml": "Import configuration from YAML"
+      }
+    }
+  },
+  "services": {
+    "send_event": {
+      "name": "Send Ampio event",
+      "description": "Send a classic event or an Ampio 2.0 event with a value to the CAN bus.",
+      "fields": {
+        "entry_id": {
+          "name": "Ampio connection",
+          "description": "Select the connection. Optional when only one is loaded."
+        },
+        "event_number": {
+          "name": "Event number",
+          "description": "Ampio event number from 0 to 65535."
+        },
+        "value": {
+          "name": "Ampio 2.0 value",
+          "description": "Value from 0 to 255. Leave empty to send a classic pulse event."
+        },
+        "source_can_id": {
+          "name": "Sender CAN ID",
+          "description": "Advanced: 29-bit sender ID as a decimal integer. Default 251658240 (0x0F000000)."
+        }
       }
     }
   }

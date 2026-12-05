@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN
 from .event_config import motion_events
 from .locations import resolved_area_name
+from .native_event_config import native_event_definitions, native_event_uid
 from .utils import qualified_resource_id as resource_id
 
 if TYPE_CHECKING:
@@ -53,7 +54,7 @@ def placement_snapshot(hass: HomeAssistant, entry: ConfigEntry) -> dict:
     }
 
 
-def _definitions(configuration: dict) -> dict:
+def _definitions(configuration: dict, entry_id: str = "") -> dict:
     result = {}
     for module in configuration.get("devices", []):
         prefix = f"{module['can_id']:08x}"
@@ -70,6 +71,11 @@ def _definitions(configuration: dict) -> dict:
                 )
     for uid, _, resource in motion_events(configuration):
         result[("event", uid)] = resource.get("area") or None
+    for event in native_event_definitions(configuration):
+        for domain in ("event", "button"):
+            result[(domain, native_event_uid(entry_id, event.id, domain))] = (
+                event.area or None
+            )
     return result
 
 
@@ -77,7 +83,10 @@ def placement_plan(
     hass: HomeAssistant, entry: ConfigEntry, before: dict, after: dict
 ) -> list[dict]:
     """Only explicitly changed configuration fields authorize registry updates."""
-    previous, current = _definitions(before), _definitions(after)
+    previous, current = (
+        _definitions(before, entry.entry_id),
+        _definitions(after, entry.entry_id),
+    )
     entities, devices = er.async_get(hass), dr.async_get(hass)
     plan = []
     for (domain, uid), area in current.items():

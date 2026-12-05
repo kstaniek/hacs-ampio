@@ -36,6 +36,7 @@ from .const import (
 from .event_config import motion_events
 from .exposure import CONF_EXPOSURE_DEFAULTS
 from .locations import location_snapshot
+from .native_event_config import native_event_exposure
 from .panel_features import panel_writes_enabled
 from .panel_placements import (
     apply_placements,
@@ -276,6 +277,9 @@ class PanelTransactions:
                     "current": identity == current,
                     "modules": len(target.get("devices", [])),
                     "entities": sum(
+                        native_event_exposure(target, entry.entry_id).values()
+                    )
+                    + sum(
                         len(d.get(k, []))
                         for d in target.get("devices", [])
                         for k in RESOURCE_KINDS
@@ -348,6 +352,10 @@ class PanelTransactions:
                     identities.add((domain, resource_id(native, device["can_id"])))
         identities.update(
             ("event", uid) for uid, _, _ in motion_events(record["after"])
+        )
+        identities.update(
+            tuple(key.split("|", 1))
+            for key in native_event_exposure(record["after"], entry.entry_id)
         )
         for row in er.async_entries_for_config_entry(registry, entry.entry_id):
             if row.id not in before and (row.domain, row.unique_id) in identities:
