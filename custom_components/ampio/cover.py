@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -17,6 +18,7 @@ from homeassistant.const import STATE_CLOSED, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, callback
 
 from .entity import AmpioBaseEntity
+from .panel_specialized import MOTOR_MODEL, known_profile, motor_slot
 
 if TYPE_CHECKING:
     from aioampio.controllers.covers import CoversController
@@ -67,11 +69,20 @@ class AmpioCover(AmpioBaseEntity, CoverEntity):
             | CoverEntityFeature.CLOSE
             | CoverEntityFeature.SET_POSITION
             | CoverEntityFeature.STOP
-            | CoverEntityFeature.OPEN_TILT
-            | CoverEntityFeature.CLOSE_TILT
-            | CoverEntityFeature.STOP_TILT
-            | CoverEntityFeature.SET_TILT_POSITION
         )
+        self._has_tilt = True
+        if os.environ.get("AMPIO_EXPERIMENTAL_PANEL") == "1" and self.device:
+            profile = {"model": self.device.model.value, "pcb": self.device.pcb}
+            slot = motor_slot("covers", {"id": resource.id, "states": resource.states})
+            if profile["model"] == MOTOR_MODEL and known_profile(profile) and slot:
+                self._has_tilt = f"aout.{slot + 6}" in resource.states
+        if self._has_tilt:
+            self._attr_supported_features |= (
+                CoverEntityFeature.OPEN_TILT
+                | CoverEntityFeature.CLOSE_TILT
+                | CoverEntityFeature.STOP_TILT
+                | CoverEntityFeature.SET_TILT_POSITION
+            )
 
     @property
     def current_cover_position(self) -> int | None:
@@ -87,7 +98,7 @@ class AmpioCover(AmpioBaseEntity, CoverEntity):
         """Return the reported tilt position."""
         return (
             self.resource.tilt.position
-            if self.resource.state not in (None, STATE_UNKNOWN)
+            if self._has_tilt and self.resource.state not in (None, STATE_UNKNOWN)
             else None
         )
 

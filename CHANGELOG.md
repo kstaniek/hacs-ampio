@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+## 0.14.0b2 — 2026-12-05
+
+- Replace the implementation-heavy README with Marketplace installation, beta
+  selection, first setup, backup, and upgrade instructions. Move the advanced
+  controls and YAML reference into dedicated documentation.
+- Require Home Assistant 2026.12.0 for this beta, with an early
+  runtime check for manual installations and matching minimum-version CI.
+- Change physical button event types from `press` / `release` to HA standard
+  `press_start` / `press_end` for all configured panel and wired buttons. Retain
+  entity IDs and local `long_press` / `double_press`; existing automation filters
+  must be updated. Native `button.pressed` now works once on release.
+- Add opt-in Satel motion event companions in a settings dialog, with independent
+  exposure, stable identities, YAML backup/history support, and no startup or
+  repeated-snapshot detections. Preserve the existing binary motion sensors.
+
+- Add an optional Ampio configuration panel (beta), with explicit setup and write
+  opt-ins. Start from YAML or an empty configuration, discover modules, configure
+  entities, review changes, and save with retained backups and startup recovery.
+- Include output, flag, heating-zone, motor, RGBW, Satel, and touch-panel editors;
+  common exposure and bulk-edit controls; entity ID previews; and CAN/PCB/protocol
+  identification. Compare HA and Ampio names without automatically renaming them.
+- Add portable YAML import/export and local configuration history. Bind floors
+  and areas to HA identities, fill missing floors on initial import, and apply
+  explicit per-resource areas without changing entity IDs or device ownership.
+- Apply reviewed area changes to existing entities and modules, including return
+  to device-area inheritance, with registry conflict checks and journal recovery.
+- Keep excluded entities editable with `ha_enabled` metadata in YAML backups;
+  disable/re-enable native registry records without changing their identities,
+  while preserving manual HA disables.
+- Require aioampio 2.9.0 for packaged discovery and wired-input gesture support.
+  The beta requires extensive local and hardware acceptance before a stable release.
+- Validate the HACS ZIP in CI, include frontend tests, and distribute the same
+  runtime-only package used by local release acceptance.
+
 ## 0.13.0
 
 - Add Waveshare TCP / Ampio MQTT selection during setup and reconfiguration.

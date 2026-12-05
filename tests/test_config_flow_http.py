@@ -14,6 +14,8 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant.typing import ClientSessionGenerator
 
+from custom_components.ampio.panel_features import supports_panel
+
 from .conftest import CONFIG
 from .test_config_flow import INPUT, discovery
 from .test_integration import make_entry
@@ -58,7 +60,9 @@ async def test_manual_form_http(config_client: TestClient) -> None:
     assert result["type"] == "form"
     assert result["step_id"] == "user"
     fields = {field["name"]: field for field in result["data_schema"]}
-    assert set(fields) == {"transport"}
+    assert set(fields) == (
+        {"transport", "configuration_method"} if supports_panel() else {"transport"}
+    )
     response = await config_client.post(
         f"{FLOW_URL}/{result['flow_id']}", json={"transport": "waveshare"}
     )

@@ -2,9 +2,19 @@
 
 from __future__ import annotations
 
+from aioampio.models import config as library_config
 from homeassistant.util import slugify
 
 from .const import DEFAULT_CAN_CHANNEL, DEFAULT_CAN_INTERFACE
+
+
+def qualified_resource_id(value: str, can_id: int) -> str:
+    """Use library identity normalization, retaining the legacy CI baseline."""
+    if normalize := getattr(library_config, "resource_id", None):
+        return normalize(value, can_id)
+    prefix = f"{can_id:08x}_"
+    normalized = value.strip().lower().replace(" ", "_")
+    return normalized if normalized.startswith(prefix) else prefix + normalized
 
 
 def entity_area(area: str | None, device_area: str | None = None) -> str | None:

@@ -1,5 +1,7 @@
 {
     "name": "Ampio Systems Integration",
-    "homeassistant": "2026.11.0",
-    "hacs": "2.0.5"
+    "homeassistant": "2026.12.0",
+    "hacs": "2.0.5",
+    "zip_release": true,
+    "filename": "ampio.zip"
 }

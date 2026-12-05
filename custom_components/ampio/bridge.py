@@ -13,8 +13,6 @@ from homeassistant import core
 from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
-from homeassistant.helpers import area_registry as ar
-from homeassistant.helpers import floor_registry as fr
 
 from .const import (
     CONF_CONFIG,
@@ -22,6 +20,8 @@ from .const import (
     DOMAIN,
 )
 from .device import async_setup_devices
+from .exposure import library_configuration, sync_exposure
+from .locations import async_bind_locations
 from .migration import async_migrate_entity_names, async_migrate_text_entities
 from .traffic import ModuleTrafficMonitor
 from .transport import connection_description, connection_kwargs
@@ -59,7 +59,9 @@ class AmpioBridge:
         if "interface" not in signature(AmpioCanBridge).parameters:
             api_kwargs.pop("interface")
             api_kwargs.pop("channel")
-        self.api = AmpioCanBridge(self.ampio_config, **api_kwargs)
+        self.api = AmpioCanBridge(
+            library_configuration(self.ampio_config), **api_kwargs
+        )
         self.traffic: ModuleTrafficMonitor | None = None
         self._stop_task: asyncio.Task[None] | None = None
 
@@ -140,23 +142,8 @@ class AmpioBridge:
 
     async def _async_setup_resources(self) -> None:
         """Register resources only after a gateway connection is established."""
-        fr_reg = fr.async_get(self.hass)
-        for floor in self.api.floors:
-            f = fr_reg.async_get_floor_by_name(floor.name)
-            if not f:
-                f = fr_reg.async_create(floor.name, level=floor.level)
-
-        ar_reg = ar.async_get(self.hass)
-        for area in self.api.areas:
-            a = ar_reg.async_get_area_by_name(area.name)
-            if area.floor_name is not None:
-                f = fr_reg.async_get_floor_by_name(area.floor_name)
-                fid = f.floor_id if f is not None else None
-            else:
-                fid = None
-
-            if not a:
-                a = ar_reg.async_create(area.name, floor_id=fid, icon=area.icon)
+        async_bind_locations(self.hass, self.config_entry)
+        self.exposure = sync_exposure(self.hass, self.config_entry)
 
         # Older stable aioampio releases do not expose module traffic yet.
         self._start_traffic_monitor()

@@ -138,7 +138,7 @@ async def test_input_feedback_and_services(
         )
         await hass.async_block_till_done()
     state = hass.states.get(target)
-    assert state.attributes["event_type"] == "release"
+    assert state.attributes["event_type"] == "press_end"
     assert state.attributes["event_sequence"] == 2
     assert hass.states.get(entity(hass, "light", f"status{field}")).state == "off"
     api.send.assert_not_awaited()

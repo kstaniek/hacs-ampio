@@ -27,7 +27,7 @@ jobs:
       - name: 🛠️ Set up Python
         uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
         with:
-          python-version: "3.13"
+          python-version: "3.14.10"
 
       - name: 🔢 Get version
         if: ${{ github.event_name == 'release' }}
@@ -39,23 +39,19 @@ jobs:
         run: |
           python3 ${{ github.workspace }}/scripts/update/manifest.py --version ${{ steps.version.outputs.version }}
 
+      - name: Build and validate integration ZIP
+        run: python scripts/build_release.py --output dist/ampio.zip
+
       - name: 📤 Upload zip to action
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: ${{ github.event_name == 'push' }}
         with:
           name: ampio
-          path: ${{ github.workspace }}/custom_components/ampio
+          path: ${{ github.workspace }}/dist/ampio.zip
           retention-days: 7
-
-      # Pack the Ampio dir as a zip and upload to the release
-      - name: 📦 ZIP Ampio Dir
-        if: ${{ github.event_name == 'release' }}
-        run: |
-          cd ${{ github.workspace }}/custom_components/ampio
-          zip ampio.zip -r ./
 
       - name: 📤 Upload zip to release
         uses: softprops/action-gh-release@5be0e66d93ac7ed76da52eca8bb058f665c3a5fe # v2.4.2
         if: ${{ github.event_name == 'release' }}
         with:
-          files: ${{ github.workspace }}/custom_components/ampio/ampio.zip
+          files: ${{ github.workspace }}/dist/ampio.zip

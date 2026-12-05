@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import logging
+import os
 import re
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlencode
 
 import aioampio
 import aiohttp
@@ -30,14 +33,20 @@ from yarl import URL
 
 from .const import (
     CONF_CONFIG,
+    CONF_CONFIG_SOURCE,
     CONF_CONFIG_URL,
     CONF_GATEWAY_MAC,
     CONF_MODULE_TIMEOUT,
     CONF_MODULE_TIMEOUTS,
     CONF_MQTT_TLS,
+    CONF_PANEL_ENABLED,
+    CONF_PANEL_SETUP_ID,
+    CONF_PANEL_TRANSACTION,
+    CONF_PANEL_WRITE,
     CONF_RECEIVE_TOPIC,
     CONF_SEND_TOPIC,
     CONF_TRANSPORT,
+    CONFIG_SOURCE_PANEL,
     CONFIG_VERSION,
     DEFAULT_MODULE_TIMEOUT,
     DEFAULT_MQTT_PORT,
@@ -46,9 +55,14 @@ from .const import (
     DEFAULT_SEND_TOPIC,
     DOMAIN,
     MAX_PORT,
+    PANEL_PATH,
     TRANSPORT_MQTT,
     TRANSPORT_WAVESHARE,
 )
+from .exposure import library_configuration
+from .panel_features import supports_panel
+from .panel_storage import entry_revision, writes_enabled
+from .panel_storage import manager as panel_transactions
 from .transport import (
     connection_description,
     connection_kwargs,
@@ -87,7 +101,12 @@ def normalize_mac(value: str) -> str:
     return dr.format_mac(compact)
 
 
-def input_schema(defaults: dict[str, Any]) -> vol.Schema:
+def input_schema(
+    defaults: dict[str, Any],
+    *,
+    include_url: bool = True,
+    optional_url: bool = False,
+) -> vol.Schema:
     """Validate endpoint and configuration URL input with suggested values."""
     mqtt = transport(defaults) == TRANSPORT_MQTT
     port = DEFAULT_MQTT_PORT if mqtt else DEFAULT_PORT
@@ -120,20 +139,22 @@ def input_schema(defaults: dict[str, Any]) -> vol.Schema:
         fields[
             vol.Optional(CONF_GATEWAY_MAC, default=defaults.get(CONF_GATEWAY_MAC, ""))
         ] = cv.string
-    return vol.Schema(
+    fields.update(
         {
-            **fields,
             vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): vol.All(
                 cv.string, vol.Length(min=1)
             ),
             vol.Required(CONF_PORT, default=defaults.get(CONF_PORT, port)): vol.All(
                 vol.Coerce(int), vol.Range(min=1, max=MAX_PORT)
             ),
-            vol.Required(
-                CONF_CONFIG_URL, default=defaults.get(CONF_CONFIG_URL, "")
-            ): cv.string,
         }
     )
+    if include_url:
+        marker = vol.Optional if optional_url else vol.Required
+        fields[marker(CONF_CONFIG_URL, default=defaults.get(CONF_CONFIG_URL, ""))] = (
+            cv.string
+        )
+    return vol.Schema(fields)
 
 
 def transport_selector() -> selector.SelectSelector:
@@ -191,6 +212,69 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
         self._discovery_name = ""
         self._selected_transport = TRANSPORT_WAVESHARE
         self._mqtt_password: str | None = None
+        self._configuration_method = "yaml"
+
+    def _panel_setup_enabled(self) -> bool:
+        """Keep connection-only onboarding inside the explicit local experiment."""
+        return supports_panel() or (
+            os.environ.get("AMPIO_EXPERIMENTAL_PANEL") == "1" and writes_enabled()
+        )
+
+    async def async_step_setup(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose connection and configuration method before requesting credentials."""
+        if not self._panel_setup_enabled():
+            return self.async_abort(reason="panel_setup_disabled")
+        errors = {}
+        if user_input is not None:
+            self._configuration_method = user_input["configuration_method"]
+            self._selected_transport = user_input[CONF_TRANSPORT]
+            available = (
+                self._configuration_method != CONFIG_SOURCE_PANEL
+                or await self.hass.async_add_executor_job(
+                    lambda: (
+                        supports_panel()
+                        or importlib.util.find_spec("ampio_discovery") is not None
+                    )
+                )
+            )
+            if available:
+                defaults = dict(self._discovered)
+                if self._selected_transport == TRANSPORT_MQTT:
+                    defaults[CONF_PORT] = DEFAULT_MQTT_PORT
+                return self._show_form("connection", defaults)
+            errors["base"] = "panel_unavailable"
+        return self.async_show_form(
+            step_id="setup",
+            errors=errors,
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_TRANSPORT, default=self._selected_transport
+                    ): transport_selector(),
+                    vol.Required(
+                        "configuration_method", default=CONFIG_SOURCE_PANEL
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=[CONFIG_SOURCE_PANEL, "yaml"],
+                            translation_key="configuration_method",
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                }
+            ),
+        )
+
+    async def async_step_connection(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Validate a fresh connection, optionally starting with zero modules."""
+        if not self._panel_setup_enabled():
+            return self.async_abort(reason="panel_setup_disabled")
+        if user_input is not None:
+            return await self._async_submit(user_input, step_id="connection")
+        return self._show_form("connection", self._discovered)
 
     async def download_and_update_config(  # noqa: PLR0911 - Distinct download and parse errors.
         self, url_str: str
@@ -227,7 +311,11 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
         self, config: dict[str, Any], data: dict[str, Any]
     ) -> dict[str, str]:
         """Validate through the library and connect without transmitting commands."""
-        api = AmpioCanBridge(config, **connection_kwargs(data))
+        try:
+            runtime_config = library_configuration(config)
+        except ValueError:
+            return {CONF_CONFIG_URL: "invalid_config"}
+        api = AmpioCanBridge(runtime_config, **connection_kwargs(data))
         try:
             try:
                 await api.initialize()
@@ -246,7 +334,7 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
             await api.stop()
         return {}
 
-    async def _async_submit(  # noqa: PLR0911 - Distinct validation and flow outcomes.
+    async def _async_submit(  # noqa: PLR0911, PLR0912, PLR0915 - Distinct validation and flow outcomes.
         self, user_input: dict[str, Any], *, step_id: str
     ) -> ConfigFlowResult:
         """Validate input and create or update an endpoint without duplicates."""
@@ -257,7 +345,7 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
             defaults = {
                 CONF_TRANSPORT: selected,
                 CONF_HOST: user_input[CONF_HOST],
-                CONF_CONFIG_URL: user_input[CONF_CONFIG_URL],
+                CONF_CONFIG_URL: user_input.get(CONF_CONFIG_URL, ""),
             }
             return self._show_form(step_id, defaults)
         host = user_input[CONF_HOST].strip()
@@ -265,6 +353,11 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
             return self._show_form(step_id, user_input, {CONF_HOST: "invalid_host"})
         port = int(user_input[CONF_PORT])
         entry = self._get_reconfigure_entry() if step_id == "reconfigure" else None
+        before_revision = entry_revision(entry) if entry is not None else None
+        if entry is not None and panel_transactions(self.hass).busy(entry.entry_id):
+            return self._show_form(
+                step_id, user_input, {"base": "configuration_changed"}
+            )
         defaults = entry.data if entry is not None else self._discovered
         try:
             mac = (
@@ -278,7 +371,11 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
             return self._show_form(
                 step_id, user_input, {CONF_GATEWAY_MAC: "invalid_mac"}
             )
-        url_str = user_input[CONF_CONFIG_URL].strip()
+        panel_setup = (
+            step_id == "connection"
+            and self._configuration_method == CONFIG_SOURCE_PANEL
+        )
+        url_str = "" if panel_setup else user_input.get(CONF_CONFIG_URL, "").strip()
         data = {
             CONF_TRANSPORT: selected,
             CONF_HOST: host,
@@ -300,9 +397,28 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
         if self._endpoint_configured(unique_id, entry_id, mac, data):
             return self.async_abort(reason="already_configured")
 
-        config, errors = await self.download_and_update_config(url_str)
+        keep_local = bool(
+            entry is not None
+            and entry.data.get(CONF_CONFIG_SOURCE) == CONFIG_SOURCE_PANEL
+            and (not url_str or entry.data.get(CONF_CONFIG_URL) == url_str)
+        )
+        if panel_setup:
+            config, errors = {"devices": []}, {}
+            data[CONF_CONFIG_SOURCE] = CONFIG_SOURCE_PANEL
+            data[CONF_PANEL_SETUP_ID] = self.flow_id
+        elif keep_local:
+            config, errors = entry.data[CONF_CONFIG], {}
+        else:
+            config, errors = await self.download_and_update_config(url_str)
         if not errors:
             errors = await self._async_validate_config(config, data)
+        if entry is not None and (
+            panel_transactions(self.hass).busy(entry.entry_id)
+            or entry_revision(entry) != before_revision
+        ):
+            return self._show_form(
+                step_id, user_input, {"base": "configuration_changed"}
+            )
         if not errors:
             if self._endpoint_configured(unique_id, entry_id, mac, data):
                 return self.async_abort(reason="already_configured")
@@ -338,6 +454,9 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
                         CONF_SEND_TOPIC,
                     )
                 }
+                if not keep_local:
+                    retained.pop(CONF_CONFIG_SOURCE, None)
+                    retained.pop(CONF_PANEL_TRANSACTION, None)
                 return update(
                     entry,
                     unique_id=gateway_id(mac, port),
@@ -349,7 +468,17 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
             if self._endpoint_configured(unique_id, mac=mac, data=data):
                 return self.async_abort(reason="already_configured")
             return self.async_create_entry(
-                title=connection_description(data), data=data
+                title=connection_description(data),
+                data=data,
+                options={CONF_PANEL_ENABLED: True, CONF_PANEL_WRITE: True}
+                if panel_setup
+                else {},
+                description="panel_setup" if panel_setup else None,
+                description_placeholders={
+                    "panel_url": f"/{PANEL_PATH}?{urlencode({'setup': self.flow_id})}"
+                }
+                if panel_setup
+                else None,
             )
         return self._show_form(step_id, user_input, errors)
 
@@ -393,10 +522,20 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
         """Show input while retaining values after a download error."""
+        panel_managed = defaults.get(CONF_CONFIG_SOURCE) == CONFIG_SOURCE_PANEL or (
+            step_id == "reconfigure"
+            and self._get_reconfigure_entry().data.get(CONF_CONFIG_SOURCE)
+            == CONFIG_SOURCE_PANEL
+        )
         return self.async_show_form(
             step_id=step_id,
             data_schema=input_schema(
-                {**defaults, CONF_TRANSPORT: self._selected_transport}
+                {**defaults, CONF_TRANSPORT: self._selected_transport},
+                include_url=not (
+                    step_id == "connection"
+                    and self._configuration_method == CONFIG_SOURCE_PANEL
+                ),
+                optional_url=panel_managed,
             ),
             errors=errors or {},
             description_placeholders={"name": self._discovery_name},
@@ -406,9 +545,20 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Handle manual setup."""
+        if (
+            user_input is None
+            and os.environ.get("AMPIO_EXPERIMENTAL_PANEL") == "1"
+            and writes_enabled()
+        ):
+            self._selected_transport = (
+                TRANSPORT_MQTT if hasattr(aioampio, "MqttBus") else TRANSPORT_WAVESHARE
+            )
+            return await self.async_step_setup()
         if user_input is not None:
             if CONF_HOST not in user_input:
                 self._selected_transport = user_input[CONF_TRANSPORT]
+                if user_input.get("configuration_method") == CONFIG_SOURCE_PANEL:
+                    return await self.async_step_setup(user_input)
                 return self._show_form("user", {})
             return await self._async_submit(user_input, step_id="user")
         return self.async_show_form(
@@ -417,7 +567,22 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
                 {
                     vol.Required(
                         CONF_TRANSPORT, default=TRANSPORT_WAVESHARE
-                    ): transport_selector()
+                    ): transport_selector(),
+                    **(
+                        {
+                            vol.Optional(
+                                "configuration_method", default="yaml"
+                            ): selector.SelectSelector(
+                                selector.SelectSelectorConfig(
+                                    options=["yaml", CONFIG_SOURCE_PANEL],
+                                    translation_key="configuration_method",
+                                    mode=selector.SelectSelectorMode.DROPDOWN,
+                                )
+                            )
+                        }
+                        if supports_panel()
+                        else {}
+                    ),
                 }
             ),
         )
@@ -476,6 +641,8 @@ class AmpioFlowHandler(ConfigFlow, domain=DOMAIN):
             "._can-server._tcp.local."
         )
         self.context["title_placeholders"] = {"name": self._discovery_name}
+        if os.environ.get("AMPIO_EXPERIMENTAL_PANEL") == "1" and writes_enabled():
+            return await self.async_step_setup()
         return await self.async_step_discovery_confirm()
 
     async def async_step_dhcp(
@@ -560,13 +727,40 @@ class AmpioOptionsFlow(OptionsFlow):
         if runtime is not None and runtime.traffic is None:
             return self.async_abort(reason="traffic_not_supported")
         errors = {}
+        if user_input is not None and panel_transactions(self.hass).busy(
+            self.config_entry.entry_id
+        ):
+            return self.async_abort(reason="configuration_busy")
         if user_input is not None:
             try:
                 options = _monitoring_options(self.config_entry, user_input)
             except (ValueError, TypeError, AttributeError, vol.Invalid):
                 errors["base"] = "invalid_module_timeout"
             else:
-                return self.async_create_entry(title="", data=options)
+                if supports_panel():
+                    enabled = user_input.get(
+                        CONF_PANEL_ENABLED,
+                        self.config_entry.options.get(CONF_PANEL_ENABLED, False),
+                    )
+                    writable = user_input.get(
+                        CONF_PANEL_WRITE,
+                        self.config_entry.options.get(CONF_PANEL_WRITE, False),
+                    )
+                    if writable and not enabled:
+                        errors["base"] = "panel_required"
+                    else:
+                        options.update(
+                            {
+                                key: value
+                                for key, value in (
+                                    (CONF_PANEL_ENABLED, enabled),
+                                    (CONF_PANEL_WRITE, writable),
+                                )
+                                if key in user_input or key in self.config_entry.options
+                            }
+                        )
+                if not errors:
+                    return self.async_create_entry(title="", data=options)
         defaults = user_input if user_input is not None else self.config_entry.options
         return self.async_show_form(
             step_id="init",
@@ -591,6 +785,20 @@ class AmpioOptionsFlow(OptionsFlow):
                         CONF_MODULE_TIMEOUTS,
                         default=defaults.get(CONF_MODULE_TIMEOUTS, {}),
                     ): selector.ObjectSelector(),
+                    **(
+                        {
+                            vol.Optional(
+                                CONF_PANEL_ENABLED,
+                                default=defaults.get(CONF_PANEL_ENABLED, False),
+                            ): cv.boolean,
+                            vol.Optional(
+                                CONF_PANEL_WRITE,
+                                default=defaults.get(CONF_PANEL_WRITE, False),
+                            ): cv.boolean,
+                        }
+                        if supports_panel()
+                        else {}
+                    ),
                 }
             ),
         )
