@@ -104,7 +104,7 @@ jobs:
           if expected == "2.11.1":
               from aioampio.models.config import DeviceCfg
               assert "protocol" in DeviceCfg.model_fields
-              assert DeviceCfg(can_id=0x21E1, model=27, protocol=11).protocol == 11
+              assert DeviceCfg(can_id=0x21E1, model=27, name="Panel", protocol=11).protocol == 11
           PYTHON
       - name: Run integration tests
         run: python -m pytest -q
