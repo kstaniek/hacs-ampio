@@ -13,7 +13,7 @@ from uuid import uuid4
 
 import aioampio
 import can
-from aioampio.models.config import Config
+from aioampio.models.config import Config, DeviceCfg
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -195,6 +195,8 @@ def module_seed(row: dict) -> tuple[dict | None, dict, list[str]]:  # noqa: PLR0
             row.get("name") or f"{row.get('model_name') or 'Moduł'} {address:08X}"
         ).strip(),
     }
+    if "protocol" in DeviceCfg.model_fields and row.get("protocol") is not None:
+        seed["protocol"] = row["protocol"]
     try:
         Config.model_validate({"devices": [seed]})
     except ValueError:

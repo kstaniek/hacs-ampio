@@ -188,8 +188,24 @@ The model ID and fifteen fields follow Ampio's
 and [M-DOT-15 manual](https://help.ampio.com/en/modules/m-dot-15/).
 Automated tests cover importing the YAML, high-field events, device identity,
 LED services and buzzer services using synthetic frames and mocked physical
-I/O. M-DOT-15 hardware behavior has not been physically validated. LCD display
-content is outside this extension.
+I/O. On PCB 2 / software 10032 / protocol 11, legacy buzzer playback and binary
+status output 1 were subsequently confirmed on hardware. Direct RGB control
+remains unverified. LCD display content is outside this extension.
+
+For the investigated **PCB 2 / software 10032 / protocol 11** revision, the
+modern direct LED/status commands have not worked. Importing these entities
+does not establish output compatibility. See the
+[legacy M-DOT-15 control investigation](mdot15-legacy-controls.md) for the vendor
+protocol restriction, recovered native LED actions and the proposed acceptance
+path. Touch inputs remain separately supported.
+
+Starting with 0.14.0b5 (aioampio 2.11.1), discovery retains the module's protocol
+in the configuration. The library automatically uses the legacy buzzer format
+for M-DOT-15 with a known protocol below 22. For an existing YAML configuration,
+add the protocol reported by discovery, for example `protocol: 11` alongside
+`model: 27`; do not infer it from the PCB or software version. An omitted
+protocol retains the modern command format. Exact legacy playback timing and
+early-stop behavior still require hardware acceptance.
 
 ### Per-field RGB panel lights (0.11.0)
 

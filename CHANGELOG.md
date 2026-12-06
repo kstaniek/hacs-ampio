@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.0b5 — 2026-12-06
+
+- Require aioampio 2.11.1 for automatic legacy buzzer commands on M-DOT-15
+  modules with a known protocol below 22. Keep the existing format for newer
+  or unknown protocols and other panel models.
+- Preserve protocol metadata from discovery in new and augmented module
+  configurations, without adding a user-selectable command format.
+- Document the confirmed legacy buzzer playback and the limits of direct
+  RGB control on PCB 2 / software 10032 / protocol 11. Exact playback timing
+  and early-stop behavior remain pending hardware acceptance.
+
 ## 0.14.0b4 — 2026-12-05
 
 - Warn about low-byte aliases in native event definitions, including valued
