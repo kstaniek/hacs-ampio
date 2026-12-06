@@ -15,6 +15,7 @@ import aioampio
 import can
 import pytest
 import yaml
+from aioampio.models.config import DeviceCfg
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
@@ -33,7 +34,7 @@ from custom_components.ampio.panel_discovery import (
     module_seed,
     scan_connection,
 )
-from custom_components.ampio.panel_project import compile_project
+from custom_components.ampio.panel_project import augment_device, compile_project
 from custom_components.ampio.panel_storage import PanelSaveError
 from custom_components.ampio.panel_storage import manager as transactions
 
@@ -217,6 +218,32 @@ def test_profiles_keep_unsupported_and_unknown_address_out(
     assert (seed is not None) == supported
     if supported:
         assert seed["can_id"] == row["effective_address"]
+
+
+def test_module_seed_retains_protocol_when_the_library_supports_it() -> None:
+    """Protocol is discovery metadata rather than a user-selected buzzer format."""
+    seed, _, _ = module_seed(module_row(model=27, pcb=2, protocol=11))
+    assert seed is not None
+    if "protocol" in DeviceCfg.model_fields:
+        assert seed["protocol"] == 11
+    else:
+        assert "protocol" not in seed
+
+
+def test_discovery_augmentation_updates_protocol_and_preserves_bindings() -> None:
+    """A selected discovery addition retains authoritative module metadata."""
+    source = {
+        "can_id": 0x21E1,
+        "model": 27,
+        "name": "Panel Salon",
+        "panel_buzzers": [{"id": "buzzer", "name": "Buzzer"}],
+    }
+    assert augment_device(source, {"protocol": 11}) == {**source, "protocol": 11}
+    assert "protocol" not in source
+    assert augment_device({**source, "protocol": 11}, {"protocol": None}) == {
+        **source,
+        "protocol": 11,
+    }
 
 
 async def completed_scan(

@@ -947,6 +947,8 @@ def _changes(source: dict, result: dict) -> list[dict]:
 def augment_device(source: dict, seed: dict) -> dict:
     """Offer absent profile resources without replacing any configured binding."""
     result = deepcopy(source)
+    if seed.get("protocol") is not None:
+        result["protocol"] = seed["protocol"]
     bindings = {
         tuple(sorted(_states(r)))
         for kind in RESOURCE_KINDS
