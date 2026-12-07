@@ -1623,3 +1623,57 @@ table.native-events-table {
 .native-events-table td:nth-child(3) {
   min-width: 19rem;
 }
+/* Virtual channels reuse the panel's native form controls and table scrolling. */
+.virtual-devices {
+  min-width: 0;
+  width: 100%;
+}
+.virtual-devices > .section-heading {
+  flex-wrap: wrap;
+}
+.virtual-devices > .section-heading > div {
+  flex: 1 1 240px;
+}
+.virtual-device-card {
+  border: 1px solid var(--divider-color);
+  border-radius: 12px;
+  padding: 16px;
+  margin-block: 16px;
+}
+.virtual-device-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+.virtual-device-settings label {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 150px;
+}
+.virtual-device-settings label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  padding-bottom: 8px;
+}
+.virtual-channels-table {
+  width: 100%;
+  min-width: 720px;
+  margin-top: 16px;
+}
+.virtual-channels-table th:nth-child(4) {
+  min-width: 240px;
+}
+.virtual-channels-table td:nth-child(5) {
+  text-align: center;
+}
+.virtual-channel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
+}
+.virtual-status {
+  color: var(--secondary-text-color);
+  font-size: 12px;
+}

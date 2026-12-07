@@ -9,6 +9,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import aioampio
 import voluptuous as vol
 import yaml
 from aioampio.models.config import Config
@@ -41,6 +42,8 @@ from .panel_locations import location_catalog, reconcile_locations
 from .panel_project import compile_project, configuration_report
 from .panel_storage import PanelSaveError, entry_revision, manager, writes_enabled
 from .utils import entity_area, entity_object_id, qualified_resource_id
+from .virtual_device_config import virtual_device_definitions
+from .virtual_devices import validate_virtual_sources
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -49,7 +52,7 @@ if TYPE_CHECKING:
 PANEL_KEY = "ampio_panel_preview"
 SIDEBAR_KEY = "ampio_panel_sidebar"
 STATIC_PATH = "/ampio-panel-preview"
-ASSET_VERSION = 43
+ASSET_VERSION = 44
 BRAND_PATH = "/ampio-panel-brand"
 MAX_PROJECT_BYTES = 2_000_000
 RESOURCE_KINDS = (
@@ -152,6 +155,10 @@ def panel_configuration(configuration: dict) -> dict:
         result["native_events"] = [
             event.model_dump() for event in native_event_definitions(configuration)
         ]
+    if "virtual_devices" in configuration:
+        result["virtual_devices"] = [
+            device.model_dump() for device in virtual_device_definitions(configuration)
+        ]
     return result
 
 
@@ -166,6 +173,7 @@ async def location_review(
     hass: HomeAssistant, entry: ConfigEntry, source: dict, target: dict
 ) -> tuple[dict, dict]:
     """Use HA locations in the reviewed YAML, keeping registry writes out of preview."""
+    validate_virtual_sources(hass, target)
     snapshot = location_snapshot(hass)
     target, notes = await hass.async_add_executor_job(
         reconcile_locations,
@@ -217,6 +225,9 @@ def websocket_bootstrap(
                 "area_aliases": area_aliases(hass, entry),
                 "connected": bool(runtime and runtime.api.connected),
                 "persistence": manager(hass).status(entry),
+                "virtual_status": getattr(
+                    getattr(runtime, "virtual_devices", None), "status", {}
+                ),
                 "discovery": discovery_manager(hass).status(entry),
             }
         )
@@ -226,6 +237,30 @@ def websocket_bootstrap(
             "mode": "prototype",
             "schema_version": 1,
             "input_events_supported": input_events_supported(),
+            "virtual_devices_supported": hasattr(
+                aioampio.AmpioBridge, "virtual_devices"
+            ),
+            "virtual_sources": [
+                {
+                    "entity_id": state.entity_id,
+                    "name": state.name,
+                    "unit": state.attributes.get("unit_of_measurement"),
+                }
+                for state in sorted(hass.states.async_all(), key=lambda s: s.entity_id)
+                if state.domain
+                in {
+                    "sensor",
+                    "binary_sensor",
+                    "input_boolean",
+                    "input_number",
+                    "light",
+                    "switch",
+                }
+                and not (
+                    (row := er.async_get(hass).async_get(state.entity_id))
+                    and row.platform == DOMAIN
+                )
+            ],
             "device_classes": supported_device_classes(),
             "entries": entries,
             "locations": location_catalog(hass),

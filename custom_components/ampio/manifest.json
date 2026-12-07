@@ -24,9 +24,9 @@
     "zeroconf"
   ],
   "requirements": [
-    "aioampio==2.11.1"
+    "aioampio==2.12.0"
   ],
-  "version": "0.14.0b5",
+  "version": "0.14.0b6",
   "zeroconf": [
     {
       "type": "_can-server._tcp.local.",

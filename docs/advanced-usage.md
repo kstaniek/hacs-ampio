@@ -609,3 +609,9 @@ A crashed or unpowered module, or a broken CAN bus, can remain silent while
 the TCP gateway connection is healthy. Reported socket/notifier failures and
 explicit reconnect requests still recover the transport. Monitoring sends no
 probes or device commands.
+
+## Experimental virtual devices
+
+Starting with 0.14.0b6 and aioampio 2.12.0, experimental virtual devices map
+existing HA entities to virtual CAN channels through the integration panel. See
+[configuration, protocol scope and acceptance](virtual-devices.md).

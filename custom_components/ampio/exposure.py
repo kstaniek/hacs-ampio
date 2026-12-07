@@ -11,6 +11,7 @@ from .const import DOMAIN
 from .event_config import motion_events, strip_event_metadata, validate_event_identities
 from .native_event_config import native_event_definitions, native_event_exposure
 from .utils import qualified_resource_id as resource_id
+from .virtual_device_config import virtual_device_definitions
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -37,8 +38,10 @@ RESOURCE_DOMAINS = {
 def library_configuration(configuration: dict) -> dict:
     """Strip the HA exposure flag; leave protocol validation to aioampio."""
     native_event_definitions(configuration)
+    virtual_device_definitions(configuration)
     result = deepcopy(configuration)
     result.pop("native_events", None)
+    result.pop("virtual_devices", None)
     modules = result.get("devices", [])
     if not isinstance(modules, list):
         return result

@@ -5,8 +5,9 @@ heating, blinds, switches, alarm zones, and panel buttons in dashboards and
 automations. Connect directly to **Ampio Server using MQTT**, or through an
 optional **Waveshare TCP CAN gateway**.
 
-**Current beta: 0.14.0b4. Requires Home Assistant 2026.12.0 or newer.**
-The beta adds a visual configuration panel and changes button event names.
+**Current beta: 0.14.0b6. Requires Home Assistant 2026.12.0 or newer.**
+The beta adds a visual configuration panel, experimental virtual devices, and
+changes button event names.
 Back up Home Assistant before upgrading. Keep the backup until you have tested
 your modules and automations.
 
@@ -76,7 +77,7 @@ Stable releases are offered by default. To receive this beta:
 
 1. Open **Settings > Devices & services > Marketplace** and select the Ampio repository device.
 2. Enable its disabled **Pre-release** entity, then turn on the switch.
-3. On the repository page, use **⋮ > Install another version** and select **0.14.0b4** if it is not already offered.
+3. On the repository page, use **⋮ > Install another version** and select **0.14.0b6** if it is not already offered.
 4. Install it, then **restart Home Assistant** after updating an existing installation.
 
 See [Marketplace version selection](https://www.home-assistant.io/integrations/marketplace/#installing-another-version)
@@ -128,6 +129,19 @@ with a real Ampio installation. Ampio 2.0 value-dependent module behavior remain
 experimental. Older rules may treat event 290 as event 34; the panel warns about
 such number aliases. See [native event setup and examples](docs/native-events.md).
 
+### Share HA entities with Ampio — experimental
+
+Open **Urządzenia wirtualne** in the Ampio panel. Add a device with an unused
+virtual CAN ID, then select existing HA temperature sensors, binary sensors,
+lights or switches as its channels. Enable **Publikuj w Ampio**, review the
+changes and apply them. Enable **Sterowanie** separately for any light/switch
+that Ampio should be allowed to turn on, turn off or toggle.
+
+Register the same address and channel counts in Ampio Designer. To display a
+temperature on M-DOT15LCD, choose that address and channel in its LCD settings.
+Physical LCD and incoming-control acceptance are still pending; see
+[virtual-device setup, supported controls and testing limits](docs/virtual-devices.md).
+
 ### Import and back up configuration
 
 An external YAML file is optional with the panel. Use **Backup and YAML file**
@@ -143,7 +157,7 @@ viewer page. Example configurations are in
 ## Upgrade an existing Ampio installation
 
 1. Back up Home Assistant and upgrade it to **2026.12.0 or newer**.
-2. Install **0.14.0b4** through Marketplace and restart Home Assistant.
+2. Install **0.14.0b6** through Marketplace and restart Home Assistant.
 3. Keep the existing Ampio integration entry. In its options, enable the beta panel
    and reviewed saves if you want to edit configuration there.
 4. Check module availability, entity areas, and the functions you use.
@@ -160,7 +174,7 @@ a restart alone uses the cached configuration.
 
 ## Manual installation
 
-1. Download **ampio.zip** from the [0.14.0b4 release](https://github.com/kstaniek/hacs-ampio/releases/tag/0.14.0b4).
+1. Download **ampio.zip** from the [0.14.0b6 release](https://github.com/kstaniek/hacs-ampio/releases/tag/0.14.0b6).
 2. Extract its contents into `<HA configuration>/custom_components/ampio/`.
    The result must contain `custom_components/ampio/manifest.json`, not an extra nested directory.
 3. Restart Home Assistant, then add **Ampio** under **Settings > Devices & services**.
@@ -173,6 +187,7 @@ as a whole so removed files do not remain. Manual installs need manual updates.
 - [Advanced controls, YAML examples, and diagnostics](docs/advanced-usage.md)
 - [RDN and legacy METEO development profiles](docs/rdn-meteo-support.md)
 - [Configuration panel details and limitations](docs/panel-prototype.md)
+- [Virtual devices: share HA state with Ampio](docs/virtual-devices.md)
 - [Changes in this release](CHANGELOG.md)
 - [Development and testing](TESTING.md)
 - [Report an issue](https://github.com/kstaniek/hacs-ampio/issues)
