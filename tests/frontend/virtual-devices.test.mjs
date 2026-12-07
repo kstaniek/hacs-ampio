@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  addVirtualDevice,
+  addVirtualChannel,
+  removeVirtualChannel,
+  updateVirtual,
+  validateVirtualDevices,
+  renderVirtualDevices,
+} from "../../custom_components/ampio/frontend/virtual-devices.mjs";
+import {
+  buildProject,
+  clone,
+  changesBetween,
+  validateProject,
+} from "../../custom_components/ampio/frontend/model.mjs";
+
+test("new virtual modules remain disabled and keep existing HA sources", () => {
+  const project = buildProject({ devices: [] });
+  const device = addVirtualDevice(project);
+  addVirtualChannel(project, device.id, "temperature");
+  addVirtualChannel(project, device.id, "light");
+  addVirtualChannel(project, device.id, "switch");
+  assert.equal(device.enabled, false);
+  assert.equal(device.can_id, 0x11001000);
+  assert.deepEqual(
+    device.channels.map((c) => c.number),
+    [1, 1, 2],
+  );
+  validateProject(project);
+  updateVirtual(
+    project,
+    device.id,
+    device.channels[0].id,
+    "entity_id",
+    "sensor.supply",
+  );
+  updateVirtual(
+    project,
+    device.id,
+    device.channels[1].id,
+    "entity_id",
+    "light.shelly",
+  );
+  updateVirtual(
+    project,
+    device.id,
+    device.channels[2].id,
+    "entity_id",
+    "switch.fan",
+  );
+  updateVirtual(project, device.id, null, "enabled", true);
+  validateProject(project);
+  const restored = buildProject({
+    devices: [],
+    virtual_devices: project.virtualDevices,
+  });
+  assert.deepEqual(restored.virtualDevices, project.virtualDevices);
+});
+test("sources, shared output numbering and read-only channels are validated", () => {
+  const project = buildProject({ devices: [] }),
+    d = addVirtualDevice(project);
+  addVirtualChannel(project, d.id, "light");
+  addVirtualChannel(project, d.id, "switch");
+  d.enabled = true;
+  assert.throws(() => validateVirtualDevices(project.virtualDevices));
+  d.channels[0].entity_id = "light.one";
+  d.channels[1].entity_id = "switch.two";
+  validateVirtualDevices(project.virtualDevices);
+  d.channels[1].number = 1;
+  assert.throws(() => validateVirtualDevices(project.virtualDevices));
+  removeVirtualChannel(project, d.id, d.channels[0].id);
+  assert.equal(d.channels[0].number, 1);
+  validateVirtualDevices(project.virtualDevices);
+});
+test("virtual edits and deletions survive drafts and appear in the change summary", () => {
+  const project = buildProject({ devices: [] }),
+    d = addVirtualDevice(project);
+  const before = clone(project);
+  updateVirtual(project, d.id, null, "name", "Rekuperator");
+  assert.equal(changesBetween(before, project)[0].moduleKey, "virtual-devices");
+  assert.equal(addVirtualDevice(project).can_id, 0x11001001);
+  project.virtualDevices = [];
+  assert.equal(changesBetween(before, project).length, 1);
+});
+test("virtual channel UI shows sources, optional control and Designer setup", () => {
+  const project = buildProject({ devices: [] }),
+    d = addVirtualDevice(project);
+  addVirtualChannel(project, d.id, "light");
+  const html = renderVirtualDevices(
+    project,
+    [{ entity_id: "light.shelly", name: "Lampa" }],
+    true,
+    {},
+    String,
+    () => "",
+  );
+  assert.match(html, /light.shelly/);
+  assert.match(html, /data-field="control"/);
+  assert.match(html, /Konfiguracja w Ampio Designer/);
+  assert.match(html, /0x11001000/);
+});

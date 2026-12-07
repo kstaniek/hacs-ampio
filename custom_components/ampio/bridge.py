@@ -27,6 +27,7 @@ from .native_events import async_subscribe_native_events
 from .traffic import ModuleTrafficMonitor
 from .transport import connection_description, connection_kwargs
 from .utils import entity_area, entity_object_id
+from .virtual_devices import VirtualDeviceRuntime
 
 PLATFORMS = [
     Platform.LIGHT,
@@ -66,6 +67,7 @@ class AmpioBridge:
         )
         self.traffic: ModuleTrafficMonitor | None = None
         self._stop_task: asyncio.Task[None] | None = None
+        self.virtual_devices = VirtualDeviceRuntime(self)
 
         self.config_entry.runtime_data = self
 
@@ -172,6 +174,7 @@ class AmpioBridge:
         await self.hass.config_entries.async_forward_entry_setups(
             self.config_entry, PLATFORMS
         )
+        await self.virtual_devices.start()
         self.config_entry.async_on_unload(
             self.config_entry.add_update_listener(_update_listener)
         )
@@ -185,9 +188,16 @@ class AmpioBridge:
     async def async_reset(self) -> bool:
         """Reset the bridge connection."""
         if self._stop_task is None:
-            self._stop_task = self.hass.async_create_task(self.api.stop())
+            self._stop_task = self.hass.async_create_task(self._stop())
         await asyncio.shield(self._stop_task)
         return True
+
+    async def _stop(self) -> None:
+        """Stop virtual producers before closing their shared CAN transport."""
+        try:
+            await self.virtual_devices.stop()
+        finally:
+            await self.api.stop()
 
     async def _async_shutdown(self, event: core.Event) -> None:
         """Finish transport cleanup before HA stops its event loop."""

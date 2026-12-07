@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.0b6 — 2026-12-07
+
+- Add an experimental virtual-device panel mapping existing HA temperatures,
+  binary sensors, lights and switches to independent virtual CAN addresses.
+- Add explicit per-device publishing and per-output ON/OFF/toggle opt-ins,
+  reviewed saves, portable backup/history metadata and current-state feedback.
+- Require aioampio 2.12.0 for the virtual-device API.
+- Cover wire encoding, bounded incoming command reassembly, unavailable sources,
+  source-unit conversion, reconnect and cleanup with isolated automated tests.
+  Verify browser saves, native MQTT snapshots, incoming commands and cleanup
+  against an isolated HA 2026.12 instance. Physical LCD and incoming-control
+  acceptance remain pending; see
+  [virtual devices](docs/virtual-devices.md).
+
 ## 0.14.0b5 — 2026-12-06
 
 - Require aioampio 2.11.1 for automatic legacy buzzer commands on M-DOT-15

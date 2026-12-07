@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         ha: ["2026.12.0", "dev"]
-        aioampio: ["1.0.2", "2.0.2", "2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.11.1"]
+        aioampio: ["1.0.2", "2.0.2", "2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.11.1", "2.12.0"]
     steps:
       - name: Check out integration
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -68,43 +68,48 @@ jobs:
               from aioampio.controllers.climates import ClimatesController
               assert {"members_enabled", "members_visible"} <= Light.__dataclass_fields__.keys()
               assert callable(getattr(ClimatesController, "supports_control", None))
-          if expected in ("2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.11.1"):
+          if expected in ("2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.11.1", "2.12.0"):
               from aioampio.models.config import DeviceType, TOUCH_PANEL_INPUT_COUNTS
               from aioampio.models.touch_button import TouchButtonEvent
               assert TOUCH_PANEL_INPUT_COUNTS[DeviceType.MDOT4] == 4
               assert hasattr(AmpioBridge, "touch_buttons")
               assert {event.value for event in TouchButtonEvent} == {"press", "release", "long_press", "double_press"}
-          if expected in ("2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.11.1"):
+          if expected in ("2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.11.1", "2.12.0"):
               assert hasattr(AmpioBridge, "panel_lights")
               assert hasattr(AmpioBridge, "panel_buzzers")
-          if expected in ("2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.11.1"):
+          if expected in ("2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.11.1", "2.12.0"):
               from aioampio import MqttBus, validate_mqtt_topic
               assert callable(validate_mqtt_topic)
               assert MqttBus.__module__ == "aioampio.mqtt"
-          if expected in ("2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.11.1"):
+          if expected in ("2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.11.1", "2.12.0"):
               assert DeviceType.MDOT15.value == 27
               assert TOUCH_PANEL_INPUT_COUNTS[DeviceType.MDOT15] == 15
               for name, model, fields in (("MDOT2", 33, 2), ("MDOT6", 32, 6), ("MDOT9", 11, 9)):
                   panel = getattr(DeviceType, name)
                   assert panel.value == model
                   assert TOUCH_PANEL_INPUT_COUNTS[panel] == fields
-          if expected in ("2.9.0", "2.10.0", "2.11.0", "2.11.1"):
+          if expected in ("2.9.0", "2.10.0", "2.11.0", "2.11.1", "2.12.0"):
               assert callable(getattr(aioampio, "DiscoveryScanner", None))
               assert hasattr(aioampio, "DiscoveryOptions")
-          if expected in ("2.10.0", "2.11.0", "2.11.1"):
+          if expected in ("2.10.0", "2.11.0", "2.11.1", "2.12.0"):
               from aioampio.models.config import DeviceType, SensorCfg
               assert DeviceType.MRDN5.value == 38
               assert DeviceType.MMETEO.value == 34
               assert "multiplier" in SensorCfg.model_fields
-          if expected in ("2.11.0", "2.11.1"):
+          if expected in ("2.11.0", "2.11.1", "2.12.0"):
               assert hasattr(AmpioBridge, "native_events")
               assert callable(aioampio.encode_native_event)
               assert aioampio.encode_native_event(34) == bytes.fromhex("fe2b2200")
               assert aioampio.encode_native_event(290, 128) == bytes.fromhex("fe2b220180")
-          if expected == "2.11.1":
+          if expected in ("2.11.1", "2.12.0"):
               from aioampio.models.config import DeviceCfg
               assert "protocol" in DeviceCfg.model_fields
               assert DeviceCfg(can_id=0x21E1, model=27, name="Panel", protocol=11).protocol == 11
+          if expected == "2.12.0":
+              assert hasattr(AmpioBridge, "virtual_devices")
+              from aioampio import VirtualDevice, encode_virtual_temperatures
+              assert VirtualDevice(can_id=0x11001000, temperatures=1).temperatures == 1
+              assert encode_virtual_temperatures([22.6]) == (bytes.fromhex("fe06ca04"),)
           PYTHON
       - name: Run integration tests
         run: python -m pytest -q
@@ -124,6 +129,7 @@ jobs:
           node tests/frontend/panel-model.test.mjs
           node tests/frontend/zone-settings.test.mjs
           node tests/frontend/native-events.test.mjs
+          node tests/frontend/virtual-devices.test.mjs
           node --input-type=module --check < custom_components/ampio/frontend/ampio-panel.js
       - name: Validate release ZIP
         run: python scripts/build_release.py --output dist/ampio.zip

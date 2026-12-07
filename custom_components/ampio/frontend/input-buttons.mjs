@@ -1,4 +1,4 @@
-import { touchFieldCounts } from "./touch-panel.mjs?v=43";
+import { touchFieldCounts } from "./touch-panel.mjs?v=44";
 
 export const inputModes = {
   binary_sensor: "Czujnik binarny",

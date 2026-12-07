@@ -1,35 +1,42 @@
 import {
+  addVirtualDevice,
+  addVirtualChannel,
+  removeVirtualChannel,
+  updateVirtual,
+  renderVirtualDevices,
+} from "./virtual-devices.mjs?v=44";
+import {
   nativeEventCompatibility,
   addNativeEvent,
   updateNativeEvent,
   removeNativeEvent,
-} from "./native-events.mjs?v=43";
-import { supportsMotionEvent, motionCompanion } from "./motion-events.mjs?v=43";
-import { updateZoneLimits } from "./zone-settings.mjs?v=43";
+} from "./native-events.mjs?v=44";
+import { supportsMotionEvent, motionCompanion } from "./motion-events.mjs?v=44";
+import { updateZoneLimits } from "./zone-settings.mjs?v=44";
 import {
   selectionEntries,
   selectionKey,
   updateSelection,
   numberSelection,
-} from "./selection.mjs?v=43";
+} from "./selection.mjs?v=44";
 import {
   gestureDefaults,
   gestureValues,
   isButtonEvent,
   validateGestures,
-} from "./button-gestures.mjs?v=43";
-import "./branding.mjs?v=43";
-import { inputModes, inputModeAllowed } from "./input-buttons.mjs?v=43";
-import { serverSections } from "./server-panel.mjs?v=43";
-import { touchFieldCounts, touchSlotAvailable } from "./touch-panel.mjs?v=43";
-import { selectPanelEntry } from "./onboarding.mjs?v=43";
+} from "./button-gestures.mjs?v=44";
+import "./branding.mjs?v=44";
+import { inputModes, inputModeAllowed } from "./input-buttons.mjs?v=44";
+import { serverSections } from "./server-panel.mjs?v=44";
+import { touchFieldCounts, touchSlotAvailable } from "./touch-panel.mjs?v=44";
+import { selectPanelEntry } from "./onboarding.mjs?v=44";
 import {
   addDiscoveredModule,
   discoverySource,
   discoveryRows,
   moduleIdentity,
   useDiscoveryName,
-} from "./discovery.mjs?v=43";
+} from "./discovery.mjs?v=44";
 import {
   formatChannelNumbers,
   clone,
@@ -48,14 +55,14 @@ import {
   MAX_BINARY_FLAGS,
   updateAlarmZone,
   updateCommandStatus,
-} from "./model.mjs?v=43";
-import { classLabel, deviceClassOptions } from "./sensor-classes.mjs?v=43";
-import { previewIconState } from "./entity-icons.mjs?v=43";
+} from "./model.mjs?v=44";
+import { classLabel, deviceClassOptions } from "./sensor-classes.mjs?v=44";
+import { previewIconState } from "./entity-icons.mjs?v=44";
 import {
   formatCanId,
   entityPreviewKey,
   entityIdCandidates,
-} from "./entity-identifiers.mjs?v=43";
+} from "./entity-identifiers.mjs?v=44";
 const esc = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -177,7 +184,8 @@ class AmpioConfigurationPanel extends HTMLElement {
       this._project.modules.find((m) => m.kind === "outputs") ||
       this._project.modules[0]
     )?.key;
-    if (preferredKey === "native-events") this._moduleKey = preferredKey;
+    if (["native-events", "virtual-devices"].includes(preferredKey))
+      this._moduleKey = preferredKey;
     this._selected.clear();
     this._groupEdit = null;
     this._render();
@@ -297,7 +305,7 @@ class AmpioConfigurationPanel extends HTMLElement {
           )
           .join("")
       : '<p class="empty">Brak pasujących modułów.</p>';
-    return `<button class="module ${this._moduleKey === "native-events" ? "active" : ""}" data-action="native-events" aria-current="${this._moduleKey === "native-events"}"><span class="module-icon">${icon("transit-connection-variant")}</span><span class="module-copy"><strong>Zdarzenia Ampio</strong><small>Cała instalacja · ${(this._project.nativeEvents || []).length} definicji</small></span>${dirty.has("native-events") ? '<span class="dirty-dot" aria-label="Niezapisane zmiany"></span>' : ""}</button>${list}`;
+    return `<button class="module ${this._moduleKey === "virtual-devices" ? "active" : ""}" data-action="virtual-devices" aria-current="${this._moduleKey === "virtual-devices"}"><span class="module-icon">${icon("chip")}</span><span class="module-copy"><strong>Urządzenia wirtualne</strong><small>${(this._project.virtualDevices || []).length} urządzeń · eksperymentalne</small></span>${dirty.has("virtual-devices") ? '<span class="dirty-dot" aria-label="Niezapisane zmiany"></span>' : ""}</button><button class="module ${this._moduleKey === "native-events" ? "active" : ""}" data-action="native-events" aria-current="${this._moduleKey === "native-events"}"><span class="module-icon">${icon("transit-connection-variant")}</span><span class="module-copy"><strong>Zdarzenia Ampio</strong><small>Cała instalacja · ${(this._project.nativeEvents || []).length} definicji</small></span>${dirty.has("native-events") ? '<span class="dirty-dot" aria-label="Niezapisane zmiany"></span>' : ""}</button>${list}`;
   }
   _nativeEventWarnings() {
     const warnings = nativeEventCompatibility(this._project.nativeEvents);
@@ -917,7 +925,7 @@ class AmpioConfigurationPanel extends HTMLElement {
   }
   _applyControls(changes) {
     if (!this._conversion.review_token || !changes.length) return "";
-    return `<div class="apply-confirmation"><p>Zapis przeładuje integrację Ampio i utworzy kopię poprzedniej konfiguracji. Zmiana typu encji może wymagać poprawienia automatyzacji. Szkic sprzed zapisu pozostanie dostępny do pobrania.</p><label><input type="checkbox" data-confirm-apply ${this._applying ? "checked disabled" : ""}> Potwierdzam zastosowanie tych zmian w HA</label></div>`;
+    return `<div class="apply-confirmation"><p>Zapis przeładuje integrację Ampio i utworzy kopię poprzedniej konfiguracji. Zmiana typu encji może wymagać poprawienia automatyzacji. Szkic sprzed zapisu pozostanie dostępny do pobrania. Włączenie urządzenia wirtualnego uruchomi publikowanie na CAN oraz zaznaczone kanały sterowania.</p><label><input type="checkbox" data-confirm-apply ${this._applying ? "checked disabled" : ""}> Potwierdzam zastosowanie tych zmian w HA</label></div>`;
   }
   _scheduleDiscovery() {
     clearTimeout(this._discoveryTimer);
@@ -1013,9 +1021,16 @@ class AmpioConfigurationPanel extends HTMLElement {
     const changed =
       current.connected !== updated.connected ||
       current.state !== updated.state;
+    const virtualChanged =
+      JSON.stringify(current.virtual_status) !==
+      JSON.stringify(updated.virtual_status);
     current.connected = updated.connected;
     current.state = updated.state;
-    if (changed) this._render();
+    current.virtual_status = updated.virtual_status;
+    this._payload.virtual_sources = result.virtual_sources;
+    this._payload.virtual_devices_supported = result.virtual_devices_supported;
+    if (changed || (this._moduleKey === "virtual-devices" && virtualChanged))
+      this._render();
   }
   _emptyState() {
     const entry = this._payload.entries.find(
@@ -1072,7 +1087,13 @@ class AmpioConfigurationPanel extends HTMLElement {
       outputs: "Wyjścia konfiguracji",
       name: "Nazwa",
       area: "Obszar",
-      number: "Numer zdarzenia",
+      number: "Numer",
+      can_id: "CAN ID",
+      enabled: "Publikacja na CAN",
+      refresh_seconds: "Odświeżanie (s)",
+      entity_id: "Encja źródłowa HA",
+      control: "Sterowanie z Ampio",
+      kind: "Rodzaj kanału",
       format: "Format",
       value: "Wartość wysyłana",
       receive: "Odbiór w HA",
@@ -1086,6 +1107,8 @@ class AmpioConfigurationPanel extends HTMLElement {
     };
     const kinds = {
       native_events: "Zdarzenie Ampio",
+      virtual_devices: "Urządzenie wirtualne",
+      virtual_channels: "Kanał wirtualny",
       configuration: "Konfiguracja",
       module: "Moduł",
       lights: "Światło",
@@ -1157,7 +1180,7 @@ class AmpioConfigurationPanel extends HTMLElement {
         : null;
     const m = this._module;
     this._changes = changesBetween(this._saved, this._project);
-    this.shadowRoot.innerHTML = `<link rel="stylesheet" href="/ampio-panel-preview/ampio-panel.css?v=43"><header><button class="icon-button" data-action="ha-menu" aria-label="Menu Home Assistant">${icon("menu")}</button><div class="panel-brand"><img class="brand-logo" src="/ampio-panel-brand/icon.png" srcset="/ampio-panel-brand/icon@2x.png 2x" alt="" width="32" height="32"><div class="brand-copy"><h1>Ampio</h1><span class="prototype">Konfiguracja · beta</span></div></div><div class="header-actions">${this._payload.entries.length > 1 ? `<select aria-label="Połączenie Ampio" data-entry>${this._payload.entries.map((e) => `<option value="${e.entry_id}" ${e.entry_id === this._entryId ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select>` : ""}${this._payload.entries.find((e) => e.entry_id === this._entryId)?.persistence?.can_restore ? `<button class="text" data-action="restore-preview" aria-label="Przywróć poprzednią konfigurację" title="Przywróć poprzednią konfigurację" ${this._validating ? "disabled" : ""}>${icon("backup-restore")}<span class="action-label">Przywróć poprzednią</span></button>` : ""}${localStorage.getItem(`ampio-panel:before-apply:${this._entryId}`) ? `<button class="text" data-action="previous-draft" aria-label="Pobierz szkic sprzed zapisu" title="Pobierz szkic sprzed zapisu">${icon("file-download-outline")}<span class="action-label">Poprzedni szkic</span></button>` : ""}<button class="text" data-action="discovery-open" aria-label="Wyszukaj moduły" title="Wyszukaj moduły">${icon("radar")}<span class="action-label">Wyszukaj moduły</span></button><button class="text preview-config" data-action="preview-config" aria-label="Sprawdź konfigurację" title="Sprawdź konfigurację" ${this._validating ? "disabled" : ""}>${icon("file-check-outline")}<span class="action-label">${this._validating ? "Sprawdzanie…" : "Sprawdź konfigurację"}</span></button><button class="text" data-action="history-open" aria-label="Historia konfiguracji" title="Historia konfiguracji">${icon("history")}<span class="action-label">Historia</span></button><button class="text" data-action="files-open" aria-label="Kopia i plik YAML" title="Kopia i plik YAML">${icon("folder-open-outline")}<span class="action-label">Kopia i plik YAML</span></button><button class="text" data-action="export" aria-label="Eksportuj projekt" title="Eksportuj projekt">${icon("download")}<span class="action-label">Eksportuj projekt</span></button></div></header><div class="preview-notice">${icon("information-outline")}${this._payload.entries.find((e) => e.entry_id === this._entryId)?.persistence?.enabled ? "Edytujesz szkic. Zmiany trafią do HA dopiero po sprawdzeniu i potwierdzeniu zapisu. Wyszukiwanie odczytuje identyfikację modułów. Panel nie steruje urządzeniami." : "Edytujesz kopię swojej konfiguracji. Zapis do HA jest wyłączony na tej instancji."}</div><div class="workbench ${this._navOpen ? "nav-open" : ""}"><aside><div class="nav-heading"><h2>Moduły <span>${this._project.modules.length}</span></h2></div><label class="search">${icon("magnify")}<input id="module-search" aria-label="Szukaj modułu" placeholder="Moduł, pomieszczenie lub CAN ID" value="${esc(this._search)}" data-search></label><nav class="modules" aria-label="Moduły Ampio">${this._nav()}</nav></aside><main><button class="text mobile-modules" data-action="toggle-modules">${icon("format-list-bulleted")}Wybierz moduł</button>${this._moduleKey === "native-events" ? this._nativeEvents() : m ? `<section class="module-heading"><div class="eyebrow">${esc(m.modelName)} · <span class="module-can-id" title="CAN ID dziesiętnie: ${parseInt(m.key, 16)}">CAN ID: ${formatCanId(m.key)}</span> · ${m.kind === "touch" ? touchFieldCounts[m.model] : m.rows.filter((r) => r.section !== "functions").length} ${m.kind === "touch" ? "pól" : m.kind === "outputs" ? "wyjść" : m.kind === "zones" ? "stref" : "funkcji"}</div><div class="module-settings"><label>Nazwa modułu<input id="module-name" aria-label="Nazwa modułu" data-module-field="name" value="${esc(m.name)}"></label><label>Obszar modułu${this._areaSelect(m.area, 'id="module-area" data-module-field="area"', "Obszar modułu")}</label></div>${this._locationTools()}</section>${this._satel()}<div class="section-heading"><div><h2>${m.kind === "touch" ? "Pola dotykowe" : m.kind === "rgbw" ? "Światło RGBW" : m.kind === "motors" ? "Napędy" : m.kind === "outputs" ? "Wyjścia" : m.kind === "zones" ? "Strefy ogrzewania" : m.kind === "measurements" ? "Pomiary" : "Funkcje modułu"}</h2><p>${m.kind === "outputs" ? "Zmień funkcję, nazwę i obszar bez otwierania kolejnych okien." : m.kind === "zones" ? "Włącz używane strefy i przypisz im pomieszczenia." : "Wybierz funkcje dostępne w Home Assistant."}</p></div></div>${m.newModule ? `<div class="new-module-notice"><strong>Nowy moduł w szkicu</strong><p>Wybierz udostępniane funkcje. Do HA trafi dopiero po sprawdzeniu i potwierdzeniu zapisu.</p>${(m.discoveryNotes || []).map((n) => `<p>${esc(n)}</p>`).join("")}<button class="text" data-action="remove-discovered-module">Usuń moduł ze szkicu</button></div>` : ""}${this._batch()}${this._rows()}${this._groups()}${this._additionalFunctions()}${this._flags()}` : this._emptyState()}</main></div><footer>${this._footer()}</footer>${this._conversionDialog()}${this._discoveryDialog()}${this._filesDialog()}${this._historyDialog()}${this._motionDialog()}${this._gestureDialog()}${this._zoneDialog()}`;
+    this.shadowRoot.innerHTML = `<link rel="stylesheet" href="/ampio-panel-preview/ampio-panel.css?v=44"><header><button class="icon-button" data-action="ha-menu" aria-label="Menu Home Assistant">${icon("menu")}</button><div class="panel-brand"><img class="brand-logo" src="/ampio-panel-brand/icon.png" srcset="/ampio-panel-brand/icon@2x.png 2x" alt="" width="32" height="32"><div class="brand-copy"><h1>Ampio</h1><span class="prototype">Konfiguracja · beta</span></div></div><div class="header-actions">${this._payload.entries.length > 1 ? `<select aria-label="Połączenie Ampio" data-entry>${this._payload.entries.map((e) => `<option value="${e.entry_id}" ${e.entry_id === this._entryId ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select>` : ""}${this._payload.entries.find((e) => e.entry_id === this._entryId)?.persistence?.can_restore ? `<button class="text" data-action="restore-preview" aria-label="Przywróć poprzednią konfigurację" title="Przywróć poprzednią konfigurację" ${this._validating ? "disabled" : ""}>${icon("backup-restore")}<span class="action-label">Przywróć poprzednią</span></button>` : ""}${localStorage.getItem(`ampio-panel:before-apply:${this._entryId}`) ? `<button class="text" data-action="previous-draft" aria-label="Pobierz szkic sprzed zapisu" title="Pobierz szkic sprzed zapisu">${icon("file-download-outline")}<span class="action-label">Poprzedni szkic</span></button>` : ""}<button class="text" data-action="discovery-open" aria-label="Wyszukaj moduły" title="Wyszukaj moduły">${icon("radar")}<span class="action-label">Wyszukaj moduły</span></button><button class="text preview-config" data-action="preview-config" aria-label="Sprawdź konfigurację" title="Sprawdź konfigurację" ${this._validating ? "disabled" : ""}>${icon("file-check-outline")}<span class="action-label">${this._validating ? "Sprawdzanie…" : "Sprawdź konfigurację"}</span></button><button class="text" data-action="history-open" aria-label="Historia konfiguracji" title="Historia konfiguracji">${icon("history")}<span class="action-label">Historia</span></button><button class="text" data-action="files-open" aria-label="Kopia i plik YAML" title="Kopia i plik YAML">${icon("folder-open-outline")}<span class="action-label">Kopia i plik YAML</span></button><button class="text" data-action="export" aria-label="Eksportuj projekt" title="Eksportuj projekt">${icon("download")}<span class="action-label">Eksportuj projekt</span></button></div></header><div class="preview-notice">${icon("information-outline")}${this._payload.entries.find((e) => e.entry_id === this._entryId)?.persistence?.enabled ? "Edytujesz szkic. Zmiany trafią do HA dopiero po sprawdzeniu i potwierdzeniu zapisu. Wyszukiwanie odczytuje identyfikację modułów. Samo edytowanie szkicu nie wysyła poleceń." : "Edytujesz kopię swojej konfiguracji. Zapis do HA jest wyłączony na tej instancji."}</div><div class="workbench ${this._navOpen ? "nav-open" : ""}"><aside><div class="nav-heading"><h2>Moduły <span>${this._project.modules.length}</span></h2></div><label class="search">${icon("magnify")}<input id="module-search" aria-label="Szukaj modułu" placeholder="Moduł, pomieszczenie lub CAN ID" value="${esc(this._search)}" data-search></label><nav class="modules" aria-label="Moduły Ampio">${this._nav()}</nav></aside><main><button class="text mobile-modules" data-action="toggle-modules">${icon("format-list-bulleted")}Wybierz moduł</button>${this._moduleKey === "virtual-devices" ? renderVirtualDevices(this._project, this._payload.virtual_sources || [], this._payload.virtual_devices_supported, this._payload.entries.find((e) => e.entry_id === this._entryId)?.virtual_status, esc, icon) : this._moduleKey === "native-events" ? this._nativeEvents() : m ? `<section class="module-heading"><div class="eyebrow">${esc(m.modelName)} · <span class="module-can-id" title="CAN ID dziesiętnie: ${parseInt(m.key, 16)}">CAN ID: ${formatCanId(m.key)}</span> · ${m.kind === "touch" ? touchFieldCounts[m.model] : m.rows.filter((r) => r.section !== "functions").length} ${m.kind === "touch" ? "pól" : m.kind === "outputs" ? "wyjść" : m.kind === "zones" ? "stref" : "funkcji"}</div><div class="module-settings"><label>Nazwa modułu<input id="module-name" aria-label="Nazwa modułu" data-module-field="name" value="${esc(m.name)}"></label><label>Obszar modułu${this._areaSelect(m.area, 'id="module-area" data-module-field="area"', "Obszar modułu")}</label></div>${this._locationTools()}</section>${this._satel()}<div class="section-heading"><div><h2>${m.kind === "touch" ? "Pola dotykowe" : m.kind === "rgbw" ? "Światło RGBW" : m.kind === "motors" ? "Napędy" : m.kind === "outputs" ? "Wyjścia" : m.kind === "zones" ? "Strefy ogrzewania" : m.kind === "measurements" ? "Pomiary" : "Funkcje modułu"}</h2><p>${m.kind === "outputs" ? "Zmień funkcję, nazwę i obszar bez otwierania kolejnych okien." : m.kind === "zones" ? "Włącz używane strefy i przypisz im pomieszczenia." : "Wybierz funkcje dostępne w Home Assistant."}</p></div></div>${m.newModule ? `<div class="new-module-notice"><strong>Nowy moduł w szkicu</strong><p>Wybierz udostępniane funkcje. Do HA trafi dopiero po sprawdzeniu i potwierdzeniu zapisu.</p>${(m.discoveryNotes || []).map((n) => `<p>${esc(n)}</p>`).join("")}<button class="text" data-action="remove-discovered-module">Usuń moduł ze szkicu</button></div>` : ""}${this._batch()}${this._rows()}${this._groups()}${this._additionalFunctions()}${this._flags()}` : this._emptyState()}</main></div><footer>${this._footer()}</footer>${this._conversionDialog()}${this._discoveryDialog()}${this._filesDialog()}${this._historyDialog()}${this._motionDialog()}${this._gestureDialog()}${this._zoneDialog()}`;
     for (const section of this.shadowRoot.querySelectorAll(
       "[data-touch-section], [data-server-section]",
     )) {
@@ -1342,6 +1365,24 @@ class AmpioConfigurationPanel extends HTMLElement {
   }
   _edit(el, render = true) {
     const field = el.dataset.field;
+    if (el.dataset.virtualDevice) {
+      updateVirtual(
+        this._project,
+        el.dataset.virtualDevice,
+        el.dataset.virtualChannel,
+        field,
+        el.type === "checkbox"
+          ? el.checked
+          : field === "can_id"
+            ? Number(el.value)
+            : field === "refresh_seconds"
+              ? el.valueAsNumber
+              : el.value,
+      );
+      this._updated();
+      if (render) this._render();
+      return;
+    }
     if (el.dataset.nativeEvent) {
       updateNativeEvent(
         this._project,
@@ -1483,7 +1524,35 @@ class AmpioConfigurationPanel extends HTMLElement {
         );
         return;
       }
-      if (action === "native-events") {
+      if (action === "virtual-devices") {
+        this._moduleKey = "virtual-devices";
+        this._selected.clear();
+        this._navOpen = false;
+      } else if (action === "virtual-status") {
+        await this._refreshConnection();
+      } else if (action === "virtual-add") {
+        addVirtualDevice(this._project);
+        this._updated();
+      } else if (action === "virtual-remove") {
+        this._project.virtualDevices = this._project.virtualDevices.filter(
+          (d) => d.id !== button.dataset.key,
+        );
+        this._updated();
+      } else if (action === "virtual-channel-add") {
+        addVirtualChannel(
+          this._project,
+          button.dataset.key,
+          button.dataset.kind,
+        );
+        this._updated();
+      } else if (action === "virtual-channel-remove") {
+        removeVirtualChannel(
+          this._project,
+          button.dataset.key,
+          button.dataset.channel,
+        );
+        this._updated();
+      } else if (action === "native-events") {
         this._moduleKey = "native-events";
         this._selected.clear();
         this._navOpen = false;

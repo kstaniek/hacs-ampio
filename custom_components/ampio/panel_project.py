@@ -33,6 +33,11 @@ from .panel_specialized import (
 )
 from .panel_touch import TOUCH_FIELD_COUNTS, TOUCH_SLOTS, slot_available, slot_resource
 from .utils import qualified_resource_id as resource_id
+from .virtual_device_config import (
+    VirtualDeviceConfig,
+    compile_virtual_devices,
+    virtual_device_changes,
+)
 
 RESOURCE_KINDS = (
     "lights",
@@ -131,6 +136,9 @@ class DraftProject(BaseModel):
     version: Literal[1]
     modules: list[DraftModule] = Field(max_length=256)
     nativeEvents: list[NativeEventConfig] | None = Field(default=None, max_length=256)  # noqa: N815
+    virtual_devices: list[VirtualDeviceConfig] | None = Field(
+        default=None, max_length=64, alias="virtualDevices"
+    )
 
 
 def _states(resource: dict) -> list[str]:
@@ -821,11 +829,12 @@ def _changes(source: dict, result: dict) -> list[dict]:
         }
         for field in sorted(
             (set(source) | set(result))
-            - {"devices", "floors", "areas", "native_events"}
+            - {"devices", "floors", "areas", "native_events", "virtual_devices"}
         )
         if source.get(field) != result.get(field)
     ]
     changes.extend(location_changes(source, result))
+    changes.extend(virtual_device_changes(source, result))
     old_events = {e["id"]: e for e in source.get("native_events", [])}
     new_events = {e["id"]: e for e in result.get("native_events", [])}
     for identifier in dict.fromkeys([*old_events, *new_events]):
@@ -965,7 +974,7 @@ def augment_device(source: dict, seed: dict) -> dict:
     return result
 
 
-def compile_project(
+def compile_project(  # noqa: PLR0912 - Merge separately validated optional configuration sections.
     source: dict,
     project: dict,
     additions: list[dict] | None = None,
@@ -997,6 +1006,10 @@ def compile_project(
         events = compile_native_events(source, draft.nativeEvents)
         if events or "native_events" in source:
             result["native_events"] = events
+    if draft.virtual_devices is not None:
+        virtual = compile_virtual_devices(source, draft.virtual_devices)
+        if virtual or "virtual_devices" in source:
+            result["virtual_devices"] = virtual
     result["devices"] = [
         _ModuleCompiler(
             d,

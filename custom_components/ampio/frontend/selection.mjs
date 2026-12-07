@@ -5,7 +5,7 @@ import {
   updateRows,
   updateFlag,
   updateAlarmZone,
-} from "./model.mjs?v=43";
+} from "./model.mjs?v=44";
 
 export const selectionKey = (collection, key) =>
   collection === "rows" ? key : `${collection}:${key}`;
