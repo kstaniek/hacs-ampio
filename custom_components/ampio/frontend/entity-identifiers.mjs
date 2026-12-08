@@ -1,6 +1,6 @@
 /** Read-only naming requests. IDs are resolved by HA, never guessed in JS. */
-import { entityDomain } from "./entity-icons.mjs?v=44";
-import { supportsMotionEvent, motionCompanion } from "./motion-events.mjs?v=44";
+import { entityDomain } from "./entity-icons.mjs?v=46";
+import { supportsMotionEvent, motionCompanion } from "./motion-events.mjs?v=46";
 
 export const formatCanId = (key) => `0x${key.toUpperCase().padStart(8, "0")}`;
 export const entityPreviewKey = (module, section, resource) =>

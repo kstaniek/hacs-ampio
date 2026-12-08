@@ -5,8 +5,8 @@ heating, blinds, switches, alarm zones, and panel buttons in dashboards and
 automations. Connect directly to **Ampio Server using MQTT**, or through an
 optional **Waveshare TCP CAN gateway**.
 
-**Current beta: 0.14.0b6. Requires Home Assistant 2026.12.0 or newer.**
-The beta adds a visual configuration panel, experimental virtual devices, and
+**Current release: 0.14.0. Requires Home Assistant 2026.12.0 or newer.**
+The release adds a visual configuration panel, experimental virtual devices, and
 changes button event names.
 Back up Home Assistant before upgrading. Keep the backup until you have tested
 your modules and automations.
@@ -59,29 +59,28 @@ required for the MQTT connection. Home Assistant installs the required
 
 Home Assistant includes the **Marketplace** under **Settings > Marketplace**.
 It replaced the separately installed HACS in HA 2026.11. Existing HACS
-installations migrate automatically; do not install HACS for this beta.
+installations migrate automatically; do not install HACS separately.
 See [the HA migration announcement](https://www.home-assistant.io/blog/2026/11/04/release-202611/#thank-you-hacs).
 
 1. Open **Settings > Marketplace** as an administrator and accept its first-use notice.
 2. Select **Add from link** and enter `https://github.com/kstaniek/hacs-ampio`.
 3. Connect GitHub when prompted, then add and open the repository.
-4. Install Ampio. If already installed, follow the beta-update steps below.
+4. Install Ampio. If already installed, follow the upgrade steps below.
 5. Continue to Ampio setup when it opens, or use **Settings > Devices & services > Add integration > Ampio**. Restart first if HA requests it.
 
 These steps follow the [official Marketplace installation guide](https://www.home-assistant.io/integrations/marketplace/#custom-repositories).
 The repository keeps its historical `hacs-ampio` name; you manage it in Marketplace.
 
-### Select the beta
+### Install the stable release
 
-Stable releases are offered by default. To receive this beta:
+Version **0.14.0** is a stable release and does not require pre-release updates.
+On the repository page, select **Install** or **Update**. If it is not offered
+immediately, use **⋮ > Install another version** and select **0.14.0**.
+Restart Home Assistant after updating an existing installation.
 
-1. Open **Settings > Devices & services > Marketplace** and select the Ampio repository device.
-2. Enable its disabled **Pre-release** entity, then turn on the switch.
-3. On the repository page, use **⋮ > Install another version** and select **0.14.0b6** if it is not already offered.
-4. Install it, then **restart Home Assistant** after updating an existing installation.
-
-See [Marketplace version selection](https://www.home-assistant.io/integrations/marketplace/#installing-another-version)
-and [pre-release updates](https://contributors.home-assistant.io/marketplace/guides/releases/#pre-releases).
+If you enabled the repository's **Pre-release** switch for the earlier betas,
+turn it off to receive stable releases only.
+See [Marketplace version selection](https://www.home-assistant.io/integrations/marketplace/#installing-another-version).
 
 ## First setup
 
@@ -90,7 +89,7 @@ and [pre-release updates](https://contributors.home-assistant.io/marketplace/gui
 3. Choose how to configure modules:
    - **Ampio panel (no YAML)**: start empty and configure modules visually.
    - **YAML import**: supply the HTTP(S) URL of an existing Ampio configuration.
-4. For the panel workflow, accept the beta panel and reviewed-save options.
+4. For the panel workflow, enable the configuration panel and reviewed-save options.
 5. Enter the connection settings from the table above and complete setup.
 
 The connection check does not switch lights or operate other devices. If it
@@ -134,13 +133,13 @@ such number aliases. See [native event setup and examples](docs/native-events.md
 Open **Urządzenia wirtualne** in the Ampio panel. Add a device with an unused
 virtual CAN ID, then select existing HA temperature sensors, binary sensors,
 lights or switches as its channels. Enable **Publikuj w Ampio**, review the
-changes and apply them. Enable **Sterowanie** separately for any light/switch
-that Ampio should be allowed to turn on, turn off or toggle.
+changes and apply them. Virtual lights and switches publish their existing HA
+states; incoming control from Ampio is not supported.
 
 Register the same address and channel counts in Ampio Designer. To display a
 temperature on M-DOT15LCD, choose that address and channel in its LCD settings.
-Physical LCD and incoming-control acceptance are still pending; see
-[virtual-device setup, supported controls and testing limits](docs/virtual-devices.md).
+Physical LCD acceptance is still pending; see
+[virtual-device setup and testing limits](docs/virtual-devices.md).
 
 ### Import and back up configuration
 
@@ -157,8 +156,8 @@ viewer page. Example configurations are in
 ## Upgrade an existing Ampio installation
 
 1. Back up Home Assistant and upgrade it to **2026.12.0 or newer**.
-2. Install **0.14.0b6** through Marketplace and restart Home Assistant.
-3. Keep the existing Ampio integration entry. In its options, enable the beta panel
+2. Install **0.14.0** through Marketplace and restart Home Assistant.
+3. Keep the existing Ampio integration entry. In its options, enable the configuration panel
    and reviewed saves if you want to edit configuration there.
 4. Check module availability, entity areas, and the functions you use.
 5. Update automation event filters: **`press` → `press_start`** and
@@ -174,7 +173,7 @@ a restart alone uses the cached configuration.
 
 ## Manual installation
 
-1. Download **ampio.zip** from the [0.14.0b6 release](https://github.com/kstaniek/hacs-ampio/releases/tag/0.14.0b6).
+1. Download **ampio.zip** from the [0.14.0 release](https://github.com/kstaniek/hacs-ampio/releases/tag/0.14.0).
 2. Extract its contents into `<HA configuration>/custom_components/ampio/`.
    The result must contain `custom_components/ampio/manifest.json`, not an extra nested directory.
 3. Restart Home Assistant, then add **Ampio** under **Settings > Devices & services**.

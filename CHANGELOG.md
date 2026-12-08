@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.14.0 — 2026-12-08
+
+- Publish the configuration panel as part of the stable integration, including
+  discovery, reviewed saves, configuration backups/history, areas and floors.
+  Include the native events and module support introduced during the beta cycle.
+- Require Home Assistant 2026.12.0 and aioampio 2.12.0. When upgrading from
+  0.13.0, update button automation filters from `press` / `release` to
+  `press_start` / `press_end`. Long and double press event names are unchanged.
+- Keep virtual-device publishing explicitly experimental and disabled by
+  default. Physical LCD acceptance remains pending; Designer registration and
+  display configuration are manual.
+- Replace virtual-device source datalists with Home Assistant's native entity
+  picker, including search, icons and visible entity IDs in the result list.
+  Filter temperatures to sensors with the temperature device class and other
+  channel types to their exact entity domains. Revalidate source types during
+  configuration review and before publishing.
+- Remove incoming virtual-device control from the integration. Lights and
+  switches publish their actual HA states only; legacy `control` flags cannot
+  enable command reception or HA service calls.
+
 ## 0.14.0b6 — 2026-12-07
 
 - Add an experimental virtual-device panel mapping existing HA temperatures,

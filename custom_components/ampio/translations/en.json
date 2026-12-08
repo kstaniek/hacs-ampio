@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Connect to Ampio",
-        "description": "Choose a connection and how to configure modules. YAML import keeps the existing workflow; the beta panel can start empty.",
+        "description": "Choose a connection and how to configure modules. YAML import keeps the existing workflow; the configuration panel can start empty.",
         "data": {
           "host": "Gateway or broker host",
           "port": "Port",
@@ -29,7 +29,7 @@
           "mqtt_tls": "Verify the broker certificate using the system trust store.",
           "receive_topic": "Default: hw/in. One explicit topic without wildcards.",
           "send_topic": "Default: hw/out. Must differ from the receive topic.",
-          "configuration_method": "Opt into the beta panel without YAML, or import an existing configuration."
+          "configuration_method": "Use the configuration panel without YAML, or import an existing configuration."
         }
       },
       "reconfigure": {
@@ -204,13 +204,13 @@
         "data": {
           "module_timeout": "Module silence timeout",
           "module_timeouts": "Per-module timeout overrides",
-          "configuration_panel": "Enable configuration panel (beta)",
+          "configuration_panel": "Enable configuration panel",
           "configuration_panel_write": "Allow reviewed configuration saves from the panel"
         },
         "data_description": {
           "module_timeout": "Seconds since the last received frame; 0 disables the timeout.",
           "module_timeouts": "Mapping of CAN IDs to timeouts in seconds. An empty mapping uses the global timeout.",
-          "configuration_panel": "Optional beta feature. Adds the sidebar panel and preserves your current configuration.",
+          "configuration_panel": "Optional configuration panel. Adds the sidebar panel and preserves your current configuration.",
           "configuration_panel_write": "Every save requires review and confirmation, reloads the integration, and keeps a configuration backup."
         }
       }
@@ -247,7 +247,7 @@
       "message": "Unsupported Ampio climate preset."
     },
     "unsupported_ha": {
-      "message": "This Ampio beta requires Home Assistant 2026.12.0 or newer."
+      "message": "Ampio requires Home Assistant 2026.12.0 or newer."
     },
     "native_event_connection": {
       "message": "Select exactly one loaded Ampio connection using entry_id."
@@ -279,7 +279,7 @@
     },
     "configuration_method": {
       "options": {
-        "panel": "Ampio panel (beta) — no YAML file",
+        "panel": "Ampio panel — no YAML file",
         "yaml": "Import configuration from YAML"
       }
     }

@@ -6,7 +6,8 @@ file is not required. YAML export/import remains an optional backup mechanism.
 
 Available starting with hacs-ampio **0.14.0b6**, requiring Home Assistant
 **2026.12.0** and aioampio **2.12.0** (installed automatically). Devices start
-disabled. Physical LCD rendering and incoming control remain experimental;
+disabled. The native source picker and publication-only behavior described
+below are available in **0.14.0**. Physical LCD rendering remains experimental;
 verify each mapping on your installation before relying on it in automations.
 
 ## Configure in Home Assistant
@@ -16,21 +17,24 @@ verify each mapping on your installation before relying on it in automations.
    proposed by the inspected Designer's virtual-device wizard.
 3. Add channels and choose their existing HA source entities:
 
-   | Channel | HA source | Native representation | Optional incoming control |
-   | --- | --- | --- | --- |
-   | Temperature | `sensor`, `input_number` with a temperature unit | FE06/FE07, Celsius, 0.1 °C | No |
-   | Binary sensor | `binary_sensor`, `input_boolean` | FE0F input bits | No |
-   | Light | `light` | FE0F output bits | ON/OFF/toggle |
-   | Switch | `switch`, `input_boolean` | FE0F output bits | ON/OFF/toggle |
+   | Channel | HA source | Native representation |
+   | --- | --- | --- |
+   | Temperature | `sensor` with `device_class: temperature` and a temperature unit | FE06/FE07, Celsius, 0.1 °C |
+   | Binary sensor | `binary_sensor` | FE0F input bits |
+   | Light | `light` | FE0F output bits |
+   | Switch | `switch` | FE0F output bits |
 
    For a real temperature measurement, select its existing HA `sensor` with
-   `device_class: temperature` and a temperature unit. An `input_number` with
-   a temperature unit can serve as an adjustable test source. The channel
+   `device_class: temperature` and a temperature unit. For an adjustable test,
+   use a template temperature sensor backed by an `input_number`. The channel
    type selects the Ampio representation; it does not create another HA entity
    or change the source entity's domain or device class.
 
-4. Enable **Publikuj w Ampio**. For a controllable light/switch, separately
-   select **Sterowanie**. Newly created devices start disabled.
+   The native HA picker searches names and entity IDs and shows icons and IDs
+   in its results. Only sources matching the channel type are selectable.
+   Older incompatible mappings are preserved and marked for correction.
+
+4. Enable **Publikuj w Ampio**. Newly created devices start disabled.
 5. Select **Sprawdź konfigurację**, inspect the individual device/channel
    changes, and confirm **Zastosuj w HA**. This reloads the integration and
    starts the explicitly enabled producers.
@@ -54,8 +58,8 @@ registration and use with more than one temperature still need acceptance.
 
 For M-DOT15LCD, choose that address and temperature channel as the display source
 in Designer. Publishing a measurement does not automatically configure an LCD.
-Virtual devices do not host native module rules. Triggering from virtual states
-and controlling a virtual output are separate operations.
+Virtual devices do not host native module rules. They publish HA state for
+Ampio consumers; incoming control of the HA source is not supported.
 
 References:
 
@@ -73,43 +77,43 @@ References:
   Invalid, unknown or unavailable readings are not replaced with zero. Binary
   values share one frame, so an unavailable mapped binary channel pauses that
   frame; independent temperature frames can still be published.
-- Incoming ON/OFF/toggle requests call the mapped HA service only for explicitly
-  writable outputs. Publish confirmation only when HA reports the actual state.
-  Brightness, RGB/CCT, timed actions, flag commands and arbitrary raw commands
-  are not exposed as supported controls in this first version.
-- Bound command queues and F22 reassembly; reject bad checksums, missing or
-  out-of-order fragments, unknown destinations and masks touching read-only
-  channels. Clear pending fragments on disconnect and commands on reconnect.
-- Reject duplicate addresses, ambiguous writable mappings and sources owned by
-  this integration. Unload removes producers, timers and command subscriptions.
+- Publish light and switch states without accepting incoming control. Legacy
+  beta `control` flags remain readable for backup compatibility but have no
+  runtime effect. Drafts clear them on the next reviewed save.
+- Require the temperature device class and matching source domains during
+  review and before publishing. A source losing its required class stops that
+  publication instead of emitting a substituted value.
+- Reject duplicate addresses and sources owned by this integration. Unload
+  removes producers and timers.
 
 ## Hardware acceptance
 
 Automated tests use real HA state handling and library controllers with virtual
 CAN or captured final sends. They do not prove physical execution by Ampio.
 
-Before relying on the feature, verify one temperature on M-DOT15LCD, binary feedback, incoming
-ON/OFF and toggle from the installed Designer/server, actual HA device feedback,
-unavailability, reconnect, reload, and removal. Check that the selected CAN ID
+Before relying on the feature, verify one temperature on M-DOT15LCD, binary
+feedback, actual HA state changes, unavailability, reconnect, reload, and
+removal. Check that the selected CAN ID
 does not already belong to another producer. Keep dimming/color and multi-channel
 temperature registration outside the supported hardware claims until tested.
 
 ## Local test instance from this implementation session
 
 Home Assistant 2026.12.0 runs at <http://localhost:8133/ampio-configuration> with
-the local feature library. Its MQTT peer listens only on `127.0.0.1:19533` and
+the local integration. Its MQTT peer listens only on `127.0.0.1:19533` and
 has no connection to physical Ampio equipment. The source-entity dashboard is
 at <http://localhost:8133/virtual-lab/virtual>.
 
 Open **Urządzenia wirtualne** to edit the seeded disabled device. Change the
 temperature or source light/switch on the test dashboard, enable publishing
 through the reviewed save, then use **Odśwież stan** to inspect publication
-status. Enable control individually when testing incoming ON/OFF/toggle.
+status. Temperature selection uses a real template sensor; the dashboard helper
+changes its value without accessing physical devices.
 
-The loopback browser acceptance exercised browser-draft persistence, reviewed
-HA saves, FE06/FE0F MQTT records, incoming light and switch requests, toggle,
-actual state feedback, source changes, page reload and producer cleanup. It
-finished with no browser or websocket errors and left publishing/control
+The original beta's loopback browser acceptance exercised browser-draft
+persistence, reviewed HA saves, FE06/FE0F MQTT records, source changes, page
+reload and producer cleanup. Incoming-control tests from that beta describe
+the removed path and do not establish Ampio support. Publishing was left
 disabled. Desktop and 430-pixel mobile screenshots were inspected; the page
 does not overflow horizontally, and the channel table scrolls within its card.
 

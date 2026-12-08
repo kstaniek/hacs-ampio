@@ -52,7 +52,7 @@ if TYPE_CHECKING:
 PANEL_KEY = "ampio_panel_preview"
 SIDEBAR_KEY = "ampio_panel_sidebar"
 STATIC_PATH = "/ampio-panel-preview"
-ASSET_VERSION = 44
+ASSET_VERSION = 46
 BRAND_PATH = "/ampio-panel-brand"
 MAX_PROJECT_BYTES = 2_000_000
 RESOURCE_KINDS = (
@@ -245,6 +245,7 @@ def websocket_bootstrap(
                     "entity_id": state.entity_id,
                     "name": state.name,
                     "unit": state.attributes.get("unit_of_measurement"),
+                    "device_class": state.attributes.get("device_class"),
                 }
                 for state in sorted(hass.states.async_all(), key=lambda s: s.entity_id)
                 if state.domain

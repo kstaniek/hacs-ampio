@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Połącz z Ampio",
-        "description": "Wybierz połączenie i sposób konfiguracji modułów. Import YAML zachowuje dotychczasową ścieżkę; panel beta pozwala zacząć od pustej konfiguracji.",
+        "description": "Wybierz połączenie i sposób konfiguracji modułów. Import YAML zachowuje dotychczasową ścieżkę; panel konfiguracji pozwala zacząć od pustej konfiguracji.",
         "data": {
           "host": "Adres bramki lub brokera",
           "port": "Port",
@@ -28,7 +28,7 @@
           "mqtt_tls": "Weryfikuje certyfikat brokera za pomocą systemowego magazynu certyfikatów.",
           "receive_topic": "Domyślnie hw/in. Jeden temat bez symboli wieloznacznych.",
           "send_topic": "Domyślnie hw/out. Musi różnić się od tematu odbioru.",
-          "configuration_method": "Panel beta bez YAML albo import istniejącej konfiguracji."
+          "configuration_method": "Panel konfiguracji bez YAML albo import istniejącej konfiguracji."
         }
       },
       "reconfigure": {
@@ -204,13 +204,13 @@
         "data": {
           "module_timeout": "Limit braku ramek",
           "module_timeouts": "Limity poszczególnych modułów",
-          "configuration_panel": "Włącz panel konfiguracji (beta)",
+          "configuration_panel": "Włącz panel konfiguracji",
           "configuration_panel_write": "Zezwól na zatwierdzane zapisy z panelu"
         },
         "data_description": {
           "module_timeout": "Sekundy od ostatniej odebranej ramki; 0 wyłącza limit.",
           "module_timeouts": "Mapa identyfikatorów CAN i limitów w sekundach. Pusta mapa używa limitu domyślnego.",
-          "configuration_panel": "Funkcja opcjonalna, nadal w testach. Panel pojawi się w menu bocznym; istniejąca konfiguracja pozostanie zachowana.",
+          "configuration_panel": "Funkcja opcjonalna. Panel pojawi się w menu bocznym; istniejąca konfiguracja pozostanie zachowana.",
           "configuration_panel_write": "Każdy zapis wymaga podglądu i potwierdzenia. HA przeładuje integrację i zachowa kopię konfiguracji."
         }
       }
@@ -247,7 +247,7 @@
       "message": "Nieobsługiwany tryb pracy ogrzewania Ampio."
     },
     "unsupported_ha": {
-      "message": "Ta wersja beta Ampio wymaga Home Assistant 2026.12.0 lub nowszego."
+      "message": "Ta wersja Ampio wymaga Home Assistant 2026.12.0 lub nowszego."
     },
     "native_event_connection": {
       "message": "Wybierz jedno uruchomione połączenie Ampio w polu Połączenie Ampio (entry_id)."
@@ -279,7 +279,7 @@
     },
     "configuration_method": {
       "options": {
-        "panel": "Panel Ampio (beta) — bez pliku YAML",
+        "panel": "Panel Ampio — bez pliku YAML",
         "yaml": "Import konfiguracji z YAML"
       }
     }
