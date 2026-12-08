@@ -113,11 +113,9 @@ def test_empty_disabled_draft_is_valid_but_enabling_needs_sources() -> None:
         "duplicate_address",
         "duplicate_slot",
         "gap",
-        "read_only_control",
         "source_domain",
         "nan_interval",
         "physical_collision",
-        "duplicate_control",
     ],
 )
 def test_invalid_or_ambiguous_mappings_are_rejected(mutation: str) -> None:
@@ -130,18 +128,12 @@ def test_invalid_or_ambiguous_mappings_are_rejected(mutation: str) -> None:
         device["channels"][3]["number"] = 1
     elif mutation == "gap":
         device["channels"][0]["number"] = 2
-    elif mutation == "read_only_control":
-        device["channels"][0]["control"] = True
     elif mutation == "source_domain":
         device["channels"][0]["entity_id"] = "light.external"
     elif mutation == "nan_interval":
         device["refresh_seconds"] = float("nan")
     elif mutation == "physical_collision":
         cfg["devices"] = [{"can_id": ADDRESS, "name": "Physical", "model": 4}]
-    else:
-        device["channels"].append(
-            {**deepcopy(device["channels"][2]), "id": "other", "number": 3}
-        )
     with pytest.raises(ValueError, match=r".+"):
         virtual_device_definitions(cfg)
 
@@ -214,7 +206,11 @@ async def runtime(hass: HomeAssistant) -> AsyncGenerator[Runtime]:
     """Use real HA state handling with the final CAN send mocked."""
     if not hasattr(aioampio.AmpioBridge, "virtual_devices"):
         pytest.skip("Requires virtual-device API")
-    hass.states.async_set("sensor.supply", "22.6", {"unit_of_measurement": "°C"})
+    hass.states.async_set(
+        "sensor.supply",
+        "22.6",
+        {"unit_of_measurement": "°C", "device_class": "temperature"},
+    )
     hass.states.async_set("binary_sensor.motion", "on")
     hass.states.async_set("light.external", "off")
     hass.states.async_set("switch.fan", "on")
@@ -260,7 +256,11 @@ async def test_unknown_sources_never_publish_false_or_zero(
 ) -> None:
     """Unknown sources never publish false or zero."""
     manager, api = runtime
-    hass.states.async_set("sensor.supply", "unavailable", {"unit_of_measurement": "°C"})
+    hass.states.async_set(
+        "sensor.supply",
+        "unavailable",
+        {"unit_of_measurement": "°C", "device_class": "temperature"},
+    )
     hass.states.async_set("switch.fan", "unknown")
     await manager.publish(force=True)
     api.send.assert_not_awaited()
@@ -274,16 +274,20 @@ async def test_temperature_units_are_converted_before_can_encoding(
 ) -> None:
     """Temperature units are converted before can encoding."""
     manager, api = runtime
-    hass.states.async_set("sensor.supply", str(value), {"unit_of_measurement": unit})
+    hass.states.async_set(
+        "sensor.supply",
+        str(value),
+        {"unit_of_measurement": unit, "device_class": "temperature"},
+    )
     await manager.publish(force=True)
     assert api.send.await_args_list[-1].args == (ADDRESS, bytes.fromhex("fe06ca04"))
 
 
 @FEATURE
-async def test_read_only_output_never_calls_ha_and_writable_output_waits_for_real_state(
+async def test_legacy_control_flags_never_accept_commands_but_publish_real_state(
     runtime: Runtime, hass: HomeAssistant
 ) -> None:
-    """Read only output never calls ha and writable output waits for real state."""
+    """Old beta control flags cannot enable any HA service calls."""
     manager, api = runtime
     calls = []
 
@@ -302,11 +306,11 @@ async def test_read_only_output_never_calls_ha_and_writable_output_waits_for_rea
             data=ADDRESS.to_bytes(4, "big") + bytes.fromhex(payload),
         )
 
-    await api._on_frame(request("30f90001"))  # Read-only fan.
-    await api._on_frame(request("30f90100"))  # Writable light.
+    await api._on_frame(request("30f90001"))
+    await api._on_frame(request("30f90100"))
     await hass.async_block_till_done()
-    assert len(calls) == 1
-    assert calls[0].data["entity_id"] == "light.external"
+    assert calls == []
+    assert not api.virtual_devices.listening
     assert hass.states.get("light.external").state == "off"
     api.send.assert_not_awaited()  # No invented confirmation.
     hass.states.async_set("light.external", "on")
@@ -323,12 +327,16 @@ async def test_disconnect_and_reconnect_publish_current_state_without_command_re
     api._connection_state = type(api.connection_state).DISCONNECTED
     await manager.publish(force=True)
     api.send.assert_not_awaited()
-    hass.states.async_set("sensor.supply", "19.5", {"unit_of_measurement": "°C"})
+    hass.states.async_set(
+        "sensor.supply",
+        "19.5",
+        {"unit_of_measurement": "°C", "device_class": "temperature"},
+    )
     api._connection_state = type(api.connection_state).CONNECTED
     manager._reconnected(2)
     await manager.publish(force=True)
     assert api.send.await_args_list[-1].args == (ADDRESS, bytes.fromhex("fe06ab04"))
-    assert manager._queue.empty()
+    assert not api.virtual_devices.listening
 
 
 @FEATURE
@@ -342,3 +350,36 @@ async def test_unload_removes_listeners_and_owned_tasks(
     hass.states.async_set("light.external", "on")
     await hass.async_block_till_done()
     api.send.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "attributes"),
+    [
+        ("sensor.supply", {"device_class": "humidity", "unit_of_measurement": "%"}),
+        ("sensor.supply", {"unit_of_measurement": "°C"}),
+        ("input_number.supply", {"unit_of_measurement": "°C"}),
+    ],
+)
+def test_review_rejects_temperature_sources_without_the_required_domain_and_class(
+    hass: HomeAssistant, entity_id: str, attributes: dict
+) -> None:
+    """Typing an ID or importing YAML must not bypass the picker constraints."""
+    cfg = configuration()
+    cfg["virtual_devices"][0]["channels"][0]["entity_id"] = entity_id
+    hass.states.async_set(entity_id, "22.6", attributes)
+    with pytest.raises(ValueError, match="sensor z klasą temperatura"):
+        validate_virtual_sources(hass, cfg)
+
+
+@FEATURE
+async def test_a_source_losing_its_temperature_class_stops_temperature_publication(
+    runtime: Runtime, hass: HomeAssistant
+) -> None:
+    """A changed source is revalidated at runtime without inventing a value."""
+    manager, api = runtime
+    hass.states.async_set("sensor.supply", "22.6", {"unit_of_measurement": "°C"})
+    await manager.publish(force=True)
+    assert all(
+        call.args[1][:2] != bytes.fromhex("fe06") for call in api.send.await_args_list
+    )
+    assert "sensor z klasą temperatura" in manager.status["ventilation"]["error"]

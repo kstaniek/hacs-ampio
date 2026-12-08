@@ -1,5 +1,5 @@
 /** Discovery results prepare local proposals; only reviewed server saves apply them. */
-import { buildProject, clone } from "./model.mjs?v=44";
+import { buildProject, clone } from "./model.mjs?v=46";
 
 const resourceKinds = [
   "lights",

@@ -19,8 +19,8 @@ export const virtualDevices = (configuration) =>
     ...device,
     channels: (device.channels || []).map((channel) => ({
       entity_id: "",
-      control: false,
       ...channel,
+      control: false,
     })),
   }));
 
@@ -73,7 +73,7 @@ export function updateVirtual(project, deviceId, channelId, field, value) {
     ? device?.channels.find((c) => c.id === channelId)
     : device;
   const fields = channelId
-    ? ["name", "entity_id", "control"]
+    ? ["name", "entity_id"]
     : ["name", "can_id", "enabled", "refresh_seconds"];
   if (!target || !fields.includes(field))
     throw new Error("Nie znaleziono pola konfiguracji urządzenia wirtualnego.");
@@ -83,8 +83,7 @@ export function validateVirtualDevices(devices = [], physical = []) {
   if (!Array.isArray(devices) || devices.length > 64)
     throw new Error("Sprawdź listę urządzeń wirtualnych.");
   const ids = new Set(),
-    addresses = new Set(physical.map((d) => parseInt(d.key, 16))),
-    controlled = new Set();
+    addresses = new Set(physical.map((d) => parseInt(d.key, 16)));
   for (const device of devices) {
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(device.id) || ids.has(device.id))
       throw new Error("Powielony identyfikator urządzenia wirtualnego.");
@@ -146,20 +145,6 @@ export function validateVirtualDevices(devices = [], physical = []) {
             /\s/.test(c.entity_id)))
       )
         throw new Error(`${c.name}: wybierz encję pasującą do rodzaju kanału.`);
-      if (
-        typeof c.control !== "boolean" ||
-        (c.control && !["light", "switch"].includes(c.kind))
-      )
-        throw new Error(
-          "Sterowanie jest dostępne dla świateł i przełączników.",
-        );
-      if (c.control && device.enabled) {
-        if (controlled.has(c.entity_id))
-          throw new Error(
-            "Encja może mieć tylko jeden kanał przyjmujący polecenia.",
-          );
-        controlled.add(c.entity_id);
-      }
     }
     for (const values of Object.values(numbers))
       if (values.sort((a, b) => a - b).some((n, i) => n !== i + 1))
@@ -187,27 +172,16 @@ export function virtualDeviceChanges(before = [], after = []) {
     }));
 }
 
-export function renderVirtualDevices(
-  project,
-  sources,
-  supported,
-  statuses,
-  esc,
-  icon,
-) {
+export function renderVirtualDevices(project, supported, statuses, esc, icon) {
   const devices = project.virtualDevices || [];
-  return `<section class="virtual-devices"><div class="section-heading"><div><h2>Urządzenia wirtualne</h2><p>Udostępniaj encje Home Assistant w instalacji Ampio.</p></div><button class="text" data-action="virtual-status">Odśwież stan</button><button class="secondary" data-action="virtual-add">${icon("plus")}Dodaj urządzenie</button></div><p class="conversion-notice">Funkcja eksperymentalna. Nowe urządzenie jest wyłączone. Włączenie i zapis uruchamia publikowanie stanów na CAN; sterowanie z Ampio wymaga osobnego zaznaczenia przy kanale.</p>${!supported ? '<p role="alert">Do uruchomienia potrzebna jest biblioteka aioampio 2.12.0 lub nowsza. Możesz przygotować szkic.</p>' : ""}${devices
+  return `<section class="virtual-devices"><div class="section-heading"><div><h2>Urządzenia wirtualne</h2><p>Udostępniaj encje Home Assistant w instalacji Ampio.</p></div><button class="text" data-action="virtual-status">Odśwież stan</button><button class="secondary" data-action="virtual-add">${icon("plus")}Dodaj urządzenie</button></div><p class="conversion-notice">Funkcja eksperymentalna. Nowe urządzenie jest wyłączone. Włączenie i zapis uruchamia publikowanie stanów HA na CAN. Wybierz istniejącą encję pasującą do rodzaju kanału.</p>${!supported ? '<p role="alert">Do uruchomienia potrzebna jest biblioteka aioampio 2.12.0 lub nowsza. Możesz przygotować szkic.</p>' : ""}${devices
     .map((d) => {
       const attr = `data-virtual-device="${esc(d.id)}"`;
       const status = statuses?.[d.id];
-      return `<article class="virtual-device-card"><div class="virtual-device-settings"><label>Nazwa<input ${attr} data-field="name" value="${esc(d.name)}"></label><label>CAN ID<input ${attr} data-field="can_id" value="0x${Number(d.can_id).toString(16).padStart(8, "0").toUpperCase()}" spellcheck="false"></label><label>Odświeżanie (s)<input type="number" min="5" max="3600" ${attr} data-field="refresh_seconds" value="${d.refresh_seconds}"></label><label><input type="checkbox" ${attr} data-field="enabled" ${d.enabled ? "checked" : ""}>Publikuj w Ampio</label><button class="icon-button" data-action="virtual-remove" data-key="${esc(d.id)}" aria-label="Usuń urządzenie ${esc(d.name)}">${icon("delete-outline")}</button></div>${status?.error ? `<p role="status">${esc(status.error)}</p>` : status?.last_published ? `<p class="virtual-status">Ostatnia publikacja: ${esc(new Date(status.last_published).toLocaleString("pl"))}</p>` : ""}<div class="table-scroll"><table class="virtual-channels-table"><thead><tr><th>Nr</th><th>Rodzaj</th><th>Nazwa</th><th>Encja HA</th><th><span title="Zezwalaj Ampio na sterowanie encją HA">Sterowanie</span></th><th></th></tr></thead><tbody>${d.channels
+      return `<article class="virtual-device-card"><div class="virtual-device-settings"><label>Nazwa<input ${attr} data-field="name" value="${esc(d.name)}"></label><label>CAN ID<input ${attr} data-field="can_id" value="0x${Number(d.can_id).toString(16).padStart(8, "0").toUpperCase()}" spellcheck="false"></label><label>Odświeżanie (s)<input type="number" min="5" max="3600" ${attr} data-field="refresh_seconds" value="${d.refresh_seconds}"></label><label><input type="checkbox" ${attr} data-field="enabled" ${d.enabled ? "checked" : ""}>Publikuj w Ampio</label><button class="icon-button" data-action="virtual-remove" data-key="${esc(d.id)}" aria-label="Usuń urządzenie ${esc(d.name)}">${icon("delete-outline")}</button></div>${status?.error ? `<p role="status">${esc(status.error)}</p>` : status?.last_published ? `<p class="virtual-status">Ostatnia publikacja: ${esc(new Date(status.last_published).toLocaleString("pl"))}</p>` : ""}<div class="table-scroll"><table class="virtual-channels-table"><thead><tr><th>Nr</th><th>Rodzaj</th><th>Nazwa</th><th>Encja HA</th><th></th></tr></thead><tbody>${d.channels
         .map((c) => {
           const ca = `${attr} data-virtual-channel="${esc(c.id)}"`;
-          const available = sources.filter((s) =>
-            domains[c.kind].includes(s.entity_id.split(".")[0]),
-          );
-          const list = `virtual-source-${d.id}-${c.id}`;
-          return `<tr><td class="channel">${c.number}</td><td>${virtualKinds[c.kind]}</td><td><input ${ca} data-field="name" value="${esc(c.name)}" aria-label="Nazwa kanału ${c.number}"></td><td><input ${ca} data-field="entity_id" list="${esc(list)}" value="${esc(c.entity_id)}" placeholder="Wybierz encję" aria-label="Encja HA kanału ${c.number}"><datalist id="${esc(list)}">${available.map((s) => `<option value="${esc(s.entity_id)}">${esc(s.name)}${s.unit ? ` · ${esc(s.unit)}` : ""}</option>`).join("")}</datalist></td><td>${["light", "switch"].includes(c.kind) ? `<input type="checkbox" ${ca} data-field="control" ${c.control ? "checked" : ""} aria-label="Zezwalaj Ampio na sterowanie ${esc(c.name)}">` : "—"}</td><td><button class="icon-button" data-action="virtual-channel-remove" data-key="${esc(d.id)}" data-channel="${esc(c.id)}" aria-label="Usuń kanał ${esc(c.name)}">${icon("delete-outline")}</button></td></tr>`;
+          return `<tr><td class="channel">${c.number}</td><td>${virtualKinds[c.kind]}</td><td><input ${ca} data-field="name" value="${esc(c.name)}" aria-label="Nazwa kanału ${c.number}"></td><td class="virtual-source"><ha-entity-picker ${ca} disabled aria-label="Encja HA kanału ${c.number}"></ha-entity-picker><small class="virtual-source-id"></small></td><td><button class="icon-button" data-action="virtual-channel-remove" data-key="${esc(d.id)}" data-channel="${esc(c.id)}" aria-label="Usuń kanał ${esc(c.name)}">${icon("delete-outline")}</button></td></tr>`;
         })
         .join(
           "",

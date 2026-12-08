@@ -1662,7 +1662,7 @@ table.native-events-table {
   margin-top: 16px;
 }
 .virtual-channels-table th:nth-child(4) {
-  min-width: 240px;
+  min-width: 320px;
 }
 .virtual-channels-table td:nth-child(5) {
   text-align: center;
@@ -1676,4 +1676,25 @@ table.native-events-table {
 .virtual-status {
   color: var(--secondary-text-color);
   font-size: 12px;
+}
+
+.virtual-source ha-entity-picker {
+  display: block;
+  min-width: 320px;
+  --mdc-text-field-fill-color: var(--card-background-color);
+}
+.virtual-channels-table td:nth-child(3) {
+  min-width: 170px;
+}
+.virtual-source-id {
+  display: block;
+  margin-top: 4px;
+  color: var(--secondary-text-color);
+  font-size: 11px;
+  font-family: var(--code-font-family, monospace);
+  overflow-wrap: anywhere;
+}
+.virtual-source ha-entity-picker:not(:defined)::before {
+  content: "Wczytywanie wyboru encji…";
+  color: var(--secondary-text-color);
 }

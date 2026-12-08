@@ -83,20 +83,76 @@ test("virtual edits and deletions survive drafts and appear in the change summar
   project.virtualDevices = [];
   assert.equal(changesBetween(before, project).length, 1);
 });
-test("virtual channel UI shows sources, optional control and Designer setup", () => {
+test("virtual channel UI uses native source pickers without incoming control", () => {
   const project = buildProject({ devices: [] }),
     d = addVirtualDevice(project);
   addVirtualChannel(project, d.id, "light");
-  const html = renderVirtualDevices(
-    project,
-    [{ entity_id: "light.shelly", name: "Lampa" }],
-    true,
-    {},
-    String,
-    () => "",
-  );
-  assert.match(html, /light.shelly/);
-  assert.match(html, /data-field="control"/);
+  const html = renderVirtualDevices(project, true, {}, String, () => "");
+  assert.match(html, /<ha-entity-picker/);
+  assert.doesNotMatch(html, /<datalist|data-field="control"|Sterowanie/);
   assert.match(html, /Konfiguracja w Ampio Designer/);
   assert.match(html, /0x11001000/);
+});
+
+test("native picker filters require the exact domain and temperature device class", async () => {
+  const { sourceMatches } = await import(
+    "../../custom_components/ampio/frontend/virtual-entity-picker.mjs"
+  );
+  const temperature = {
+    entity_id: "sensor.supply",
+    attributes: { device_class: "temperature" },
+  };
+  assert.equal(sourceMatches("temperature", temperature), true);
+  assert.equal(
+    sourceMatches("temperature", { ...temperature, attributes: {} }),
+    false,
+  );
+  assert.equal(
+    sourceMatches("temperature", {
+      ...temperature,
+      attributes: { device_class: "humidity" },
+    }),
+    false,
+  );
+  assert.equal(
+    sourceMatches("temperature", {
+      ...temperature,
+      entity_id: "input_number.supply",
+    }),
+    false,
+  );
+  for (const kind of ["binary_sensor", "light", "switch"]) {
+    assert.equal(sourceMatches(kind, { entity_id: `${kind}.external` }), true);
+    assert.equal(sourceMatches(kind, temperature), false);
+    assert.equal(
+      sourceMatches(kind, { entity_id: "input_boolean.external" }),
+      false,
+    );
+  }
+});
+test("legacy incoming-control options are cleared from drafts", () => {
+  const project = buildProject({
+    devices: [],
+    virtual_devices: [
+      {
+        id: "legacy",
+        name: "Legacy",
+        can_id: 0x11001000,
+        channels: [
+          {
+            id: "lamp",
+            name: "Lampa",
+            kind: "light",
+            number: 1,
+            entity_id: "light.external",
+            control: true,
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(project.virtualDevices[0].channels[0].control, false);
+  assert.throws(() =>
+    updateVirtual(project, "legacy", "lamp", "control", true),
+  );
 });

@@ -11,6 +11,7 @@ MAX_VIRTUAL_DEVICES = 64
 MAX_TEMPERATURES = 6
 VIRTUAL_CAN_ID_MIN = 0x11001000
 VIRTUAL_CAN_ID_MAX = 0x11001FFF
+# Keep old helper mappings readable; review and publishing enforce exact domains.
 SOURCE_DOMAINS = {
     "temperature": {"sensor", "input_number"},
     "binary_sensor": {"binary_sensor", "input_boolean"},
@@ -28,19 +29,17 @@ class VirtualChannelConfig(BaseModel):
     kind: Literal["temperature", "binary_sensor", "light", "switch"]
     number: int = Field(ge=1, le=24)
     entity_id: str = Field(default="", max_length=256)
+    # Read old beta backups without enabling the removed incoming-control path.
     control: bool = False
 
     @model_validator(mode="after")
     def valid_channel(self) -> VirtualChannelConfig:
-        """Keep source domains and writable channel capabilities explicit."""
+        """Validate source domains and native channel indices."""
         if not self.name.strip():
             msg = "Wpisz nazwę kanału wirtualnego."
             raise ValueError(msg)
         if self.kind == "temperature" and self.number > MAX_TEMPERATURES:
             msg = "Urządzenie obsługuje maksymalnie 6 temperatur."
-            raise ValueError(msg)
-        if self.control and self.kind not in {"light", "switch"}:
-            msg = "Sterowanie jest dostępne dla świateł i przełączników."
             raise ValueError(msg)
         if self.entity_id and (
             "." not in self.entity_id
@@ -113,12 +112,6 @@ def virtual_device_definitions(configuration: dict) -> list[VirtualDeviceConfig]
         raise ValueError(msg)
     if set(addresses) & physical:
         msg = "CAN ID należy już do modułu fizycznego."
-        raise ValueError(msg)
-    controlled = [
-        c.entity_id for d in devices if d.enabled for c in d.channels if c.control
-    ]
-    if len(set(controlled)) != len(controlled):
-        msg = "Encja może mieć tylko jeden kanał przyjmujący polecenia."
         raise ValueError(msg)
     return devices
 

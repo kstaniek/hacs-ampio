@@ -2,25 +2,25 @@ import {
   virtualDevices,
   validateVirtualDevices,
   virtualDeviceChanges,
-} from "./virtual-devices.mjs?v=44";
+} from "./virtual-devices.mjs?v=46";
 import {
   nativeEvents,
   validateNativeEvents,
   nativeEventChanges,
-} from "./native-events.mjs?v=44";
-import { gestureValues, validateGestures } from "./button-gestures.mjs?v=44";
-import { inputBinding, inputModeAllowed } from "./input-buttons.mjs?v=44";
-import { supportsMotionEvent } from "./motion-events.mjs?v=44";
-import { environmentRows } from "./environment.mjs?v=44";
+} from "./native-events.mjs?v=46";
+import { gestureValues, validateGestures } from "./button-gestures.mjs?v=46";
+import { inputBinding, inputModeAllowed } from "./input-buttons.mjs?v=46";
+import { supportsMotionEvent } from "./motion-events.mjs?v=46";
+import { environmentRows } from "./environment.mjs?v=46";
 import {
   touchFieldCounts,
   touchPanelRows,
   touchKindLabels,
   touchSlotAvailable,
-} from "./touch-panel.mjs?v=44";
-import { knownSpecialProfile, specializedRows } from "./specialized.mjs?v=44";
+} from "./touch-panel.mjs?v=46";
+import { knownSpecialProfile, specializedRows } from "./specialized.mjs?v=46";
 /** Browser-only configuration drafts. No Home Assistant or transport writes. */
-import { classLabel, validateDeviceClass } from "./sensor-classes.mjs?v=44";
+import { classLabel, validateDeviceClass } from "./sensor-classes.mjs?v=46";
 export const clone = (value) => structuredClone(value);
 const profiles = {
   4: { pcbs: [5, 7], count: 8, name: "MREL8S" },
@@ -1156,6 +1156,9 @@ export function loadSaved(storage, key, source, deviceClasses) {
       const migrated = clone(saved);
       migrated.nativeEvents ??= clone(source.nativeEvents || []);
       migrated.virtualDevices ??= clone(source.virtualDevices || []);
+      migrated.virtualDevices = virtualDevices({
+        virtual_devices: migrated.virtualDevices,
+      });
       for (const module of migrated.modules) {
         const original = source.modules.find((m) => m.key === module.key);
         if (!original) continue;

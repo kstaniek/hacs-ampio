@@ -29,13 +29,24 @@ MIN_TEMPERATURE = -99.9
 MAX_TEMPERATURE = 6453.5
 
 if TYPE_CHECKING:
-    from aioampio.virtual_devices import VirtualCommand
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import HomeAssistant, State
 
     from .bridge import AmpioBridge
 
 
-def validate_virtual_sources(hass: HomeAssistant, configuration: dict) -> None:
+def source_matches(channel: VirtualChannelConfig, state: State) -> bool:
+    """Use the same domain and device-class constraints as the native picker."""
+    return state.domain == (
+        "sensor" if channel.kind == "temperature" else channel.kind
+    ) and (
+        channel.kind != "temperature"
+        or state.attributes.get("device_class") == "temperature"
+    )
+
+
+def validate_virtual_sources(
+    hass: HomeAssistant, configuration: dict, *, check_types: bool = True
+) -> None:
     """Reject feedback loops through this integration, including other bridges."""
     registry = er.async_get(hass)
     for device in virtual_device_definitions(configuration):
@@ -44,6 +55,16 @@ def validate_virtual_sources(hass: HomeAssistant, configuration: dict) -> None:
             if entry is not None and entry.platform == DOMAIN:
                 msg = "Wybierz encję spoza integracji Ampio, aby uniknąć pętli."
                 raise ValueError(msg)
+            if check_types and device.enabled:
+                state = hass.states.get(channel.entity_id)
+                domain = channel.entity_id.partition(".")[0]
+                if domain != (
+                    "sensor" if channel.kind == "temperature" else channel.kind
+                ) or (state is not None and not source_matches(channel, state)):
+                    msg = f"{channel.name}: wybierz encję pasującą do rodzaju kanału."
+                    if channel.kind == "temperature":
+                        msg = f"{channel.name}: wybierz sensor z klasą temperatura."
+                    raise ValueError(msg)
 
     if any(
         d.enabled for d in virtual_device_definitions(configuration)
@@ -53,7 +74,7 @@ def validate_virtual_sources(hass: HomeAssistant, configuration: dict) -> None:
 
 
 class VirtualDeviceRuntime:
-    """One bounded command worker and coalesced state publishing per bridge."""
+    """Publish existing HA states without accepting control from Ampio."""
 
     def __init__(self, bridge: AmpioBridge) -> None:
         """Keep the virtual producers scoped to one bridge lifecycle."""
@@ -65,8 +86,6 @@ class VirtualDeviceRuntime:
         self.status: dict[str, dict] = {}
         self._unsubscribers = []
         self._pending: asyncio.Task | None = None
-        self._worker: asyncio.Task | None = None
-        self._queue: asyncio.Queue = asyncio.Queue(maxsize=64)
         self._last_values: dict[tuple[int, str], tuple] = {}
         self._last_refresh: dict[tuple[int, str], float] = {}
         self._closed = False
@@ -84,7 +103,9 @@ class VirtualDeviceRuntime:
             raise ConfigEntryError(msg)
         from aioampio.virtual_devices import VirtualDevice  # noqa: PLC0415
 
-        validate_virtual_sources(self.hass, self.bridge.ampio_config)
+        # Source integrations may not have supplied their states at setup time.
+        # Validate classes during review and again before each publication.
+        validate_virtual_sources(self.hass, self.bridge.ampio_config, check_types=False)
         api.configure(
             [
                 VirtualDevice(
@@ -92,12 +113,10 @@ class VirtualDeviceRuntime:
                     inputs=sum(c.group == "binary_sensor" for c in d.channels),
                     outputs=sum(c.group == "outputs" for c in d.channels),
                     temperatures=sum(c.group == "temperature" for c in d.channels),
-                    writable_outputs=tuple(c.number for c in d.channels if c.control),
                 )
                 for d in self.devices
             ]
         )
-        self._unsubscribers.append(api.subscribe(self._received))
         sources = list({c.entity_id for d in self.devices for c in d.channels})
         self._unsubscribers.append(
             async_track_state_change_event(self.hass, sources, self._changed)
@@ -107,9 +126,6 @@ class VirtualDeviceRuntime:
         )
         self._unsubscribers.append(
             self.bridge.api.subscribe_reconnects(self._reconnected)
-        )
-        self._worker = self.hass.async_create_background_task(
-            self._commands(), "Ampio virtual commands"
         )
         if self.hass.is_running:
             self._schedule(force=True)
@@ -130,7 +146,6 @@ class VirtualDeviceRuntime:
 
     @callback
     def _reconnected(self, _generation: int) -> None:
-        self._clear_commands()
         self._last_values.clear()
         self._schedule(force=True)
 
@@ -160,6 +175,11 @@ class VirtualDeviceRuntime:
         state = self.hass.states.get(channel.entity_id)
         if state is None or state.state in {"unknown", "unavailable"}:
             msg = f"{channel.name}: encja jest niedostępna."
+            raise ValueError(msg)
+        if not source_matches(channel, state):
+            msg = f"{channel.name}: encja nie pasuje do rodzaju kanału."
+            if channel.kind == "temperature":
+                msg = f"{channel.name}: wybierz sensor z klasą temperatura."
             raise ValueError(msg)
         if channel.kind != "temperature":
             if state.state not in {"on", "off"}:
@@ -246,79 +266,16 @@ class VirtualDeviceRuntime:
                     "error": " ".join(errors),
                 }
 
-    @callback
-    def _received(self, command: VirtualCommand) -> None:
-        if self._closed or not self.bridge.api.connected:
-            return
-        try:
-            self._queue.put_nowait(command)
-        except asyncio.QueueFull:
-            self.bridge.logger.warning(
-                "Virtual command queue full; dropping request without retry"
-            )
-
-    async def _commands(self) -> None:
-        while True:
-            command = await self._queue.get()
-            if not self.bridge.api.connected:
-                continue
-            device = next((d for d in self.devices if d.can_id == command.can_id), None)
-            channel = (
-                next(
-                    (
-                        c
-                        for c in device.channels
-                        if c.control
-                        and c.group == "outputs"
-                        and c.number == command.channel
-                    ),
-                    None,
-                )
-                if device
-                else None
-            )
-            if channel is None:
-                continue
-            try:
-                current = self._value(channel)
-                if command.action in {"on", "off"} and current == (
-                    command.action == "on"
-                ):
-                    continue
-                service = {"on": "turn_on", "off": "turn_off", "toggle": "toggle"}[
-                    command.action
-                ]
-                async with asyncio.timeout(10):
-                    await self.hass.services.async_call(
-                        channel.entity_id.partition(".")[0],
-                        service,
-                        target={"entity_id": channel.entity_id},
-                        blocking=True,
-                    )
-            except (ValueError, HomeAssistantError, TimeoutError) as err:
-                self.status[device.id] = {
-                    **self.status.get(device.id, {}),
-                    "error": f"{channel.name}: {err}",
-                }
-                self.bridge.logger.warning(
-                    "Virtual command failed for %s: %s", channel.entity_id, err
-                )
-
-    def _clear_commands(self) -> None:
-        while not self._queue.empty():
-            self._queue.get_nowait()
-
     async def stop(self) -> None:
         """Remove listeners and cancel all owned tasks before releasing the bridge."""
         self._closed = True
         for unsubscribe in self._unsubscribers:
             unsubscribe()
         self._unsubscribers.clear()
-        for task in (self._pending, self._worker):
+        for task in (self._pending,):
             if task:
                 task.cancel()
                 with suppress(asyncio.CancelledError):
                     await task
-        self._clear_commands()
         if self.devices and (api := getattr(self.bridge.api, "virtual_devices", None)):
             api.configure([])

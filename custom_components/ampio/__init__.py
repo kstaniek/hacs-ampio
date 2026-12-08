@@ -56,7 +56,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     Configuration through YAML is not supported at this time.
     """
     if not supported_ha():
-        LOGGER.error("This Ampio beta requires Home Assistant 2026.12.0 or newer")
+        LOGGER.error("Ampio requires Home Assistant 2026.12.0 or newer")
         return False
     async_setup_services(hass)
     await async_sync_panel(hass)
